@@ -392,6 +392,7 @@ it("links the soonest upcoming PM check-in to its native task and updates as sch
   );
   const link = screen.getByRole("link", { name: /Next check-in/ });
   expect(link.element().querySelector("time")?.dateTime).toBe(task.nextRunAt);
+  expect(screen.getByRole("button", { name: "Run check-in now" }).elements()).toHaveLength(0);
   await screen.rerender(<NextPMCheckIn project={project} checkIns={[stale, unknown]} />);
   await expect.element(screen.getByText("Next check-in time unavailable")).toBeVisible();
   expect(link.elements()).toHaveLength(0);
@@ -405,6 +406,40 @@ it("links the soonest upcoming PM check-in to its native task and updates as sch
     environmentId: project.environmentId,
     taskId: later.id,
   });
+});
+
+it("runs the displayed check-in once in its environment without opening settings", async () => {
+  const later = { ...task, id: ScheduledTaskId.make("later"), nextRunAt: "2099-01-02T09:00:00Z" };
+  const dispatch = Promise.withResolvers<boolean>();
+  const runNow = vi.fn(() => dispatch.promise);
+  await using screen = await render(
+    <NextPMCheckIn project={project} checkIns={[later, task]} runNow={runNow} />,
+  );
+  const play = screen.getByRole("button", { name: "Run check-in now" });
+  const starting = screen.getByRole("button", { name: /Starting check-in/ });
+  const path = screen.router!.state.location.pathname;
+  await play.click();
+  await expect.element(starting).toBeDisabled();
+  expect(runNow).toHaveBeenCalledExactlyOnceWith({
+    environmentId: project.environmentId,
+    input: { id: task.id },
+  });
+  dispatch.resolve(true);
+  await expect.element(play).toBeEnabled();
+  expect(screen.router!.state.location.pathname).toBe(path);
+  await screen.rerender(
+    <NextPMCheckIn
+      project={project}
+      checkIns={[{ ...task, lastRunStatus: "running" }]}
+      runNow={runNow}
+    />,
+  );
+  await expect.element(starting).toBeDisabled();
+  await screen.rerender(
+    <NextPMCheckIn project={project} checkIns={[{ ...task, nextRunAt: null }]} runNow={runNow} />,
+  );
+  expect(screen.getByRole("button").elements()).toHaveLength(0);
+  expect(runNow).toHaveBeenCalledTimes(1);
 });
 
 it("ignores disabled, blocked, one-off and new-thread tasks for PM check-ins", () => {
@@ -425,6 +460,7 @@ it("hides the scheduled check-in shortcut independently and keeps both menu entr
   expect(checkIns.elements()).toHaveLength(0);
   const timing = screen.getByRole("link", { name: /Next check-in/ });
   await expect.element(timing).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Run check-in now" })).toBeVisible();
   const time = timing.element().querySelector("time")!;
   expect(time.dateTime).toBe(task.nextRunAt);
   expect(time.textContent).toMatch(/^in \d+d$/);

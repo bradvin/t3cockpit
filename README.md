@@ -48,6 +48,17 @@ Already cloned? Run just `npm run setup`. It installs pinned Node, pnpm and Vite
 
 See the [user guide](docs/guide.md) for step-by-step instructions.
 
+## TODO
+
+The goal is for a project manager (PM) to advance approved work in T3 Code, verify the result and bring decisions back to you. The [autonomous project management plan](.project/goals.md) describes how we’ll test these milestones, in priority order.
+
+- [ ] **Autonomous check-ins.** Advance one approved step, answer a routine question from a confirmed decision or follow up on stalled work. Verify that work resumed. Prevent duplicate actions after a restart or an uncertain response.
+- [ ] **PM onboarding and handover.** Connect cloning, project registration and PM setup. Share and pin the assigned PM, carry confirmed decisions into a handover and open native PM chat alongside the dashboard.
+- [ ] **Work intake and issue management.** Import issues into a review queue and start one T3 thread per approved task. Show next steps, thread filters and progress history across projects.
+- [ ] **Approvals and evidence.** Tie approvals to the exact revision and project rules. Reserve staging sites, retain independent QA results and recover interrupted work without repeating it.
+
+Merging, deployment and publishing remain separate human decisions.
+
 ## Updates and troubleshooting
 
 - Run `npm run doctor` for a local check of prerequisites, the target release, cached source and output location. It downloads nothing. It checks standard macOS application folders for version mismatches. On other platforms, check **About T3 Code** manually.

@@ -9,6 +9,8 @@ import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
+import { serverEnvironment } from "~/state/server";
+import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { useEnvironmentThread } from "~/state/threads";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { isPMCheckIn, NextPMCheckIn, useThreadSchedules } from "./ThreadSchedules";
@@ -57,12 +59,28 @@ function SavedPMBrief({
   hideCheckInSetup: boolean;
 }) {
   const { query, tasks } = useThreadSchedules(project.ref, source.ref.threadId);
+  const runNow = useOrchestrationCommand(serverEnvironment.runScheduledTaskNow, {
+    reportFailure: false,
+  });
   // Live streams stay pending between updates, even after the initial snapshot.
   const checkIns = query.isSuccess ? tasks?.filter(isPMCheckIn) : undefined;
   return (
     <>
       {checkIns && checkIns.length > 0 && (
-        <NextPMCheckIn project={project.ref} checkIns={checkIns} />
+        <NextPMCheckIn
+          project={project.ref}
+          checkIns={checkIns}
+          runNow={
+            project.machine.canOperate
+              ? async (request) => {
+                  const result = await runNow(request);
+                  return (
+                    result._tag === "Success" && result.value.task.lastRunStatus === "succeeded"
+                  );
+                }
+              : undefined
+          }
+        />
       )}
       <BriefRows brief={brief} />
       {project.machine.canOperate && (

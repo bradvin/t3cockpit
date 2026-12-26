@@ -1,14 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import {
   scheduledTaskThreadMode,
+  type EnvironmentId,
   type ScheduledTask,
+  type ScheduledTaskRunNowInput,
   type ScopedProjectRef,
   type ThreadId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { ThreadDetailsControl } from "~/components/chat/ThreadDetailsControl";
 import { ActivityRow } from "../portfolio/ActivityRow";
-import { ArrowUpRightIcon, CalendarClockIcon } from "lucide-react";
+import { useState } from "react";
+import { toastManager } from "~/components/ui/toast";
+import { ArrowUpRightIcon, CalendarClockIcon, LoaderCircleIcon, PlayIcon } from "lucide-react";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -75,10 +79,19 @@ export function isPMCheckIn(task: ScheduledTask) {
 export function NextPMCheckIn({
   project,
   checkIns,
+  runNow,
 }: {
   project: ScopedProjectRef;
   checkIns: readonly ScheduledTask[];
+  runNow?:
+    | ((request: {
+        environmentId: EnvironmentId;
+        input: ScheduledTaskRunNowInput;
+      }) => Promise<boolean>)
+    | undefined;
 }) {
+  const gt = useGT();
+  const [sending, setSending] = useState(false);
   const minute = useNowMinute();
   const now = Date.parse(minute + ":00.000Z");
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -91,25 +104,70 @@ export function NextPMCheckIn({
         <T>Next check-in time unavailable</T>
       </p>
     );
-  return (
-    <SharedTooltipTrigger
-      label={formatDateTimeTimestamp(next.nextRunAt, timestampFormat)}
-      render={
-        <Link
-          to="/settings/scheduled-tasks"
-          search={{ environmentId: project.environmentId, taskId: next.id }}
-          className="flex w-fit items-center gap-1.5 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-ring pointer-coarse:min-h-11"
-        />
+  const busy = sending || next.lastRunStatus === "running";
+  const label = busy ? gt`Starting check-in…` : gt`Run check-in now`;
+  async function runCheckIn() {
+    if (busy || !runNow || !next) return;
+    setSending(true);
+    try {
+      const sent = await runNow({ environmentId: project.environmentId, input: { id: next.id } });
+      if (sent) {
+        toastManager.add({ type: "success", title: gt`Check-in sent to PM` });
+        return;
       }
-    >
-      <CalendarClockIcon className="size-3.5 shrink-0" aria-hidden />
-      <span>
-        <T>Next check-in</T>{" "}
-        <time dateTime={next.nextRunAt} className="underline underline-offset-2">
-          <ScheduledRelativeLabel value={next.nextRunAt} />
-        </time>
-      </span>
-    </SharedTooltipTrigger>
+    } catch {
+      // A lost response can leave dispatch uncertain. Never retry automatically.
+    } finally {
+      setSending(false);
+    }
+    toastManager.add({
+      type: "error",
+      title: gt`Could not confirm the check-in. Check Schedules before retrying.`,
+    });
+  }
+  return (
+    <div className="flex items-center gap-1">
+      <SharedTooltipTrigger
+        label={formatDateTimeTimestamp(next.nextRunAt, timestampFormat)}
+        render={
+          <Link
+            to="/settings/scheduled-tasks"
+            search={{ environmentId: project.environmentId, taskId: next.id }}
+            className="flex w-fit items-center gap-1.5 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-ring pointer-coarse:min-h-11"
+          />
+        }
+      >
+        <CalendarClockIcon className="size-3.5 shrink-0" aria-hidden />
+        <span>
+          <T>Next check-in</T>{" "}
+          <time dateTime={next.nextRunAt} className="underline underline-offset-2">
+            <ScheduledRelativeLabel value={next.nextRunAt} />
+          </time>
+        </span>
+      </SharedTooltipTrigger>
+      {runNow && (
+        <SharedTooltipTrigger
+          label={label}
+          render={
+            <ThreadDetailsControl
+              part="icon"
+              size="icon-xs"
+              variant="ghost"
+              tone="muted"
+              aria-label={label}
+              disabled={busy}
+              onClick={() => void runCheckIn()}
+            >
+              {busy ? (
+                <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
+              ) : (
+                <PlayIcon aria-hidden className="size-3.5" />
+              )}
+            </ThreadDetailsControl>
+          }
+        />
+      )}
+    </div>
   );
 }
 
