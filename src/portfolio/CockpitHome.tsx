@@ -218,7 +218,6 @@ export function CockpitHome({
                 <button
                   type="button"
                   aria-label={gt`Star this checkout`}
-                  title={gt`Star this checkout`}
                   aria-pressed={stars.includes(copyKey(view.project))}
                   onClick={() => setStars((keys) => toggle(keys, copyKey(view.project)))}
                   className="group rounded-md p-2 hover:bg-accent"

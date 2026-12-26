@@ -1,0 +1,104 @@
+--- a/apps/web/src/hooks/useHandleNewThread.test.ts
++++ b/apps/web/src/hooks/useHandleNewThread.test.ts
+@@ -413,2 +413,25 @@
+   });
+ });
++
++it("opens a Cockpit draft on the selected machine without moving a sibling draft", async () => {
++  testState.reset({
++    draftId: "other",
++    environmentId: "environment-primary",
++    threadId: "other-thread",
++    promotedTo: null,
++  });
++  const projectRef = { environmentId: "environment-ssh", projectId: "project-remote" } as never;
++  const opened = await useNewThreadHandler()(projectRef, {
++    exactCheckout: true,
++    envMode: "local",
++    prompt: "Review setup",
++  });
++  expect(opened?.draftId).not.toBe("other");
++  expect(testState.draftStore.setLogicalProjectDraftThreadId).toHaveBeenCalledWith(
++    "environment-ssh:project-remote",
++    projectRef,
++    opened?.draftId,
++    expect.objectContaining({ environmentSelection: "manual", envMode: "local" }),
++  );
++  expect(testState.draftStore.setPrompt).toHaveBeenCalledWith(opened?.draftId, "Review setup");
++});
+--- a/apps/server/src/workflows/WorkflowRuntime.test.ts
++++ b/apps/server/src/workflows/WorkflowRuntime.test.ts
+@@ -737,2 +737,73 @@
+     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+ );
++
++it.effect("Cockpit feature gates work, deduplicates and separates QA from implementation", () =>
++  Effect.gen(function* () {
++    const revision = "d".repeat(40);
++    const calls: string[] = [];
++    let mismatch = false;
++    const { fileSystem, at, runtime } = yield* setup(undefined, undefined, {
++      start: (input) =>
++        Effect.sync(() => {
++          calls.push(input.prompt);
++          return { threadId: "agent-" + calls.length, turnId: input.key };
++        }),
++      result: () =>
++        Effect.succeed({
++          ending: "completed",
++          detail: "",
++          reply: [
++            "PLAN READY",
++            "CANDIDATE " + revision,
++            "PASS " + (mismatch ? "a".repeat(40) : revision),
++          ][(calls.length - 1) % 3]!,
++        }),
++      interrupt: () => Effect.succeed("ended"),
++    });
++    const definition = yield* fileSystem.readFileString("src/workflows/cockpit-feature.fixture");
++    yield* fileSystem.writeFileString(at("cockpit-feature.ts"), definition);
++    yield* Effect.gen(function* () {
++      const api = yield* Workflows.Workflows;
++      const payload = {
++        environment: "env",
++        project: "shop",
++        checkout: "/test",
++        brief: "Fix checkout",
++      };
++      const start = (idempotencyKey: string) =>
++        api.start("cockpit-feature", payload, { idempotencyKey });
++      const answer = (id: string, name: string, choice: string) =>
++        Effect.gen(function* () {
++          const row = yield* api.waitFor(
++            id,
++            (r) =>
++              r.status === "paused" ||
++              r.status === "stopped" ||
++              (r.status === "waiting" && r.detail === name),
++          );
++          assert.equal(row.status, "waiting", row.detail ?? "");
++          yield* api.answer(id, name, { choice, reason: "Fixture" });
++        });
++      const first = yield* start("a");
++      assert.equal((yield* start("a")).runId, first.runId);
++      yield* answer(first.runId, "intake", "Hold");
++      yield* api.waitFor(first.runId, (r) => r.status === "stopped");
++      assert.equal(calls.length, 0);
++      for (mismatch of [false, true]) {
++        const { runId } = yield* start(mismatch ? "c" : "b");
++        yield* answer(runId, "intake", "Plan");
++        yield* answer(runId, "review", "Proceed");
++        if (!mismatch) yield* answer(runId, "handoff", "Record for review");
++        const row = yield* api.waitFor(runId, (r) =>
++          ["paused", "completed", "stopped"].includes(r.status),
++        );
++        assert.equal(row.status, mismatch ? "stopped" : "completed", row.detail ?? "");
++      }
++      assert.equal(calls.length, 6);
++    }).pipe(
++      Effect.provide(runtime),
++      Effect.scoped,
++      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
++    );
++  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
++);

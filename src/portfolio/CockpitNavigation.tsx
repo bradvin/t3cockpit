@@ -110,7 +110,7 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   );
   return (
     <nav aria-label={gt`Cockpit projects`} className="min-w-0 pb-3">
-      <label className="mx-1 mb-3 flex items-center gap-2 rounded-lg border bg-background px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">
+      <label className="mx-1 mb-3 flex items-center gap-2 rounded-lg border bg-background px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring">
         <SearchIcon className="size-4" />
         <input
           type="search"
@@ -138,7 +138,7 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
             aria-current={selected ? "page" : undefined}
             title={group.title}
             className={cn(
-              "flex min-h-12 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring",
+              "flex min-h-12 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
               selected &&
                 "bg-info/15 font-medium text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
             )}

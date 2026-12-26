@@ -282,3 +282,19 @@ it("tracks work without starting a thread and separates environments", async () 
   await screen.getByRole("link", { name: /Library.*Laptop/ }).click();
   expect(screen.container.textContent).not.toContain("Fix search");
 });
+
+it("keeps pasted issue text in one JSON argument, with a stable workflow key", async () => {
+  const { featureCommand } = await import("../work/FeatureCommand");
+  const project = fixture().projects[1]!;
+  const entry = { key: "a".repeat(36), brief: "Don't run $(example)\n' ; echo bad" };
+  const command = featureCommand(project, entry)!;
+  expect(command).toEqual(featureCommand(project, entry));
+  expect(command.split("'")).toHaveLength(3);
+  expect(JSON.parse(command.split("'")[1]!)).toEqual({
+    environment: studio,
+    project: projectId,
+    checkout: "/projects/library",
+    brief: entry.brief,
+  });
+  expect(featureCommand(project, { ...entry, key: "untrusted;" })).toBeNull();
+});

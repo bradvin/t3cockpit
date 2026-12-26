@@ -25,6 +25,12 @@ const prompts = {
   files:
     "Inspect README, AGENTS and .project files. For missing overview, goals or rules files suggest defaults with sources and interview me before creating anything. Wait for explicit confirmation.",
   review: "Review the current project documents for conflicts and suggest concise corrections.",
+  overview:
+    "Review .project/overview.md. Ask what audience, purpose or scope should change. Show the proposed edit and wait for explicit approval before editing only that file.",
+  goals:
+    "Review .project/goals.md. Ask for the intended outcome and success criteria. Wait for approval before editing only that file.",
+  rules:
+    "Review .project/rules.md. Propose the exact rule changes and wait for approval before editing only that file.",
   check:
     "Check progress against approved outcomes across this project. Report ON TRACK, NEEDS INPUT or DONE with evidence. Read only. Do not contact other threads or answer a request.",
 };
@@ -56,6 +62,9 @@ export function PMActions({ project, source }: { project: Project; source: Conve
     issues: gt`Review issues`,
     files: gt`Prepare project files`,
     review: gt`Review documents`,
+    overview: gt`Update overview`,
+    goals: gt`Update goals`,
+    rules: gt`Update rules`,
     check: gt`Check progress`,
   };
   const navigate = useNavigate();

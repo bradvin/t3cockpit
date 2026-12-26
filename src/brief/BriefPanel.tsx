@@ -144,7 +144,7 @@ export function BriefPanel({
         {candidates.length > 0 && (
           <div className="relative w-full sm:w-64">
             <select
-              className="h-8 w-full appearance-none truncate rounded-md border bg-background pr-7 pl-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="h-8 max-sm:h-11 w-full appearance-none truncate rounded-md border bg-background pr-7 pl-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={gt`Brief source`}
               value={source?.ref.threadId ?? ""}
               onChange={(event) => {
@@ -179,13 +179,17 @@ export function BriefPanel({
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <T>Saved on this device</T>
           {preview !== undefined && (
-            <button type="button" className="underline" onClick={() => setChoice(undefined)}>
+            <button
+              type="button"
+              className="underline max-sm:min-h-11 max-sm:px-1"
+              onClick={() => setChoice(undefined)}
+            >
               <T>Back to saved PM</T>
             </button>
           )}
           <button
             type="button"
-            className="underline"
+            className="underline max-sm:min-h-11 max-sm:px-1"
             onClick={() => {
               setSaved(null);
               setChoice(undefined);

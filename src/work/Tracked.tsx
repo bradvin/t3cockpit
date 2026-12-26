@@ -1,3 +1,5 @@
+import { randomUUID } from "~/lib/utils";
+import { FeatureCommand } from "./FeatureCommand";
 import { ChevronRightIcon } from "lucide-react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import * as Schema from "effect/Schema";
@@ -29,7 +31,7 @@ export function Tracked({ project }: { project: Project }) {
           event.preventDefault();
           const brief = value.trim();
           if (!brief) return;
-          const key = crypto.randomUUID();
+          const key = randomUUID();
           setItems((previous) =>
             previous.some((i) => i.brief === brief && !i.done)
               ? previous
@@ -82,7 +84,12 @@ export function Tracked({ project }: { project: Project }) {
               <T>Remove</T>
             </button>
           ) : (
-            <DraftButton project={project} brief={entry.brief} />
+            <>
+              <DraftButton project={project} brief={entry.brief} />
+              {project.machine.workflows &&
+                project.machine.canOperate &&
+                project.machine.canReadBriefs && <FeatureCommand project={project} entry={entry} />}
+            </>
           )}
         </div>
       ))}

@@ -14,8 +14,9 @@ export function copyKey({ ref, details }: Pick<ProjectSource, "ref" | "details">
 export function useCockpitMode() {
   return useLocalStorage("t3cockpit:sidebar:v1", false, Schema.Boolean);
 }
+const starKeys = Schema.Array(Schema.String);
 export function useStars() {
-  return useLocalStorage("t3cockpit:stars:v1", [], Schema.Array(Schema.String));
+  return useLocalStorage("t3cockpit:stars:v1", [], starKeys);
 }
 export function toggle(keys: readonly string[], key: string) {
   return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];

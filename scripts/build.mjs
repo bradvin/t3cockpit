@@ -69,7 +69,10 @@ try {
   env.PATH = join(build, "node_modules/.bin") + delimiter + env.PATH;
   run(web, "vp", "build");
   if (testOnly) {
-    // Probe the pinned server with its in-memory fixtures. This patch only touches tests.
+    // Only the disposable workspace receives contract tests and simulated agents.
+    run(build, "git", "apply", "--whitespace=error", join(root, "integration/feature.test.patch"));
+    cpSync(join(root, "workflows/cockpit-feature.ts"),
+      join(build, "apps/server/src/workflows/cockpit-feature.fixture"));
     run(build, "git", "apply", "--whitespace=error", join(root, "integration/check-in.test.patch"));
     run(
       join(build, "apps/server"),
@@ -78,8 +81,9 @@ try {
       "run",
       "src/scheduledTasks/ScheduledTaskService.test.ts",
       "src/workflows/Workflows.test.ts",
+      "src/workflows/WorkflowRuntime.test.ts",
       "-t",
-      "a task paused while|Cockpit compatibility|an agent returns checked data",
+      "a task paused while|Cockpit compatibility|Cockpit feature|an agent returns checked data",
     );
     run(
       web,
@@ -87,6 +91,8 @@ try {
       "test",
       "run",
       "src/cockpit",
+      "src/hooks/useHandleNewThread.test.ts",
+      "src/components/Sidebar.browser.test.tsx",
       "src/threadRoutes.test.ts",
       "src/components/sidebar/mainAppLocation.browser.test.tsx",
     );

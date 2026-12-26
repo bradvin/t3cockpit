@@ -44,31 +44,48 @@
    );
 --- a/apps/web/src/hooks/useHandleNewThread.ts
 +++ b/apps/web/src/hooks/useHandleNewThread.ts
-@@ -116,2 +116,4 @@
+@@ -115,4 +115,6 @@
+       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
        prompt?: string;
 +      /** Keep an explicitly selected checkout independent of repo-wide drafts. */
 +      exactCheckout?: boolean;
        /**
-@@ -268,3 +270,3 @@
+        * Opens the project's draft for this thread group, which joins the group when sent. It is
+@@ -267,7 +269,8 @@
+       return { envMode, applyProjectFile };
      };
 -    const logicalProjectKey = project
-+    const logicalProjectKey = project && !options?.exactCheckout
-       ? deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings)
-@@ -292,2 +294,5 @@
+-      ? deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings)
+-      : scopedProjectKey(projectRef);
++    const logicalProjectKey =
++      project && !options?.exactCheckout
++        ? deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings)
++        : scopedProjectKey(projectRef);
+     const hasBranchOption = options?.branch !== undefined;
+     const hasWorktreePathOption = options?.worktreePath !== undefined;
+@@ -291,4 +294,7 @@
+     const emptyStoredDraftThread =
        reusableStoredDraftThread &&
 +      (!options?.exactCheckout ||
 +        (reusableStoredDraftThread.projectId === projectRef.projectId &&
 +          reusableStoredDraftThread.environmentId === projectRef.environmentId)) &&
        !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
-@@ -325,2 +330,3 @@
+         ? reusableStoredDraftThread
+@@ -324,4 +330,5 @@
+           setDraftThreadContext(emptyStoredDraftThread.draftId, {
              ...workspaceContext,
 +            ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
              ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
-@@ -351,2 +357,3 @@
+             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
+@@ -350,4 +357,5 @@
+             threadId: emptyStoredDraftThread.threadId,
              ...workspaceContext,
 +            ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
              ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
-@@ -419,2 +426,3 @@
+             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
+@@ -418,4 +426,5 @@
+         threadId,
          createdAt,
 +        ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
          branch: options?.branch ?? null,
+         worktreePath: options?.worktreePath ?? null,
