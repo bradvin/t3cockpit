@@ -63,12 +63,12 @@ export function ThreadSchedules({
           {tasks.map((task) => (
             <li
               key={task.id}
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 max-sm:py-0"
             >
               <Link
                 to="/settings/scheduled-tasks"
                 search={{ environmentId, taskId: task.id }}
-                className="text-foreground underline underline-offset-2 [overflow-wrap:anywhere]"
+                className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center text-foreground underline underline-offset-2 [overflow-wrap:anywhere]"
               >
                 {task.title}
               </Link>

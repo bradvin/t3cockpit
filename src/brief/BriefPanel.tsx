@@ -170,7 +170,7 @@ export function BriefPanel({
             </select>
             <ChevronDownIcon
               aria-hidden
-              className="pointer-events-none absolute top-2.5 right-2 size-3 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 right-2 size-3 -translate-y-1/2 text-muted-foreground"
             />
           </div>
         )}
