@@ -1,26 +1,13 @@
---- a/apps/web/src/components/sidebar/SidebarChrome.tsx
-+++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
-@@ -1,2 +1,8 @@
--import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
-+import {
-+  ArrowLeftIcon,
-+  ArrowRightIcon,
-+  ChartNoAxesColumnIcon,
-+  GaugeIcon,
-+  SettingsIcon,
-+} from "lucide-react";
- import type { ReactNode } from "react";
-@@ -286,2 +292,10 @@
-           <SidebarUtilityItem
-+            icon={<GaugeIcon />}
-+            label={gt`Cockpit`}
-+            onClick={() => {
-+              closeMobileSidebar();
-+              void navigate({ to: "/cockpit", search: {} });
-+            }}
-+          />
-+          <SidebarUtilityItem
-             icon={<SettingsIcon />}
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -274,2 +274,3 @@
+ } from "./sidebar/SidebarThreadGroup";
++import { CockpitNavigation } from "../cockpit/portfolio/CockpitNavigation";
+ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+@@ -3455,2 +3456,3 @@
+           <SidebarGroup className="z-[1]">
++            <CockpitNavigation />
+             <SidebarThreadHeader
 --- a/apps/web/src/components/sidebar/mainAppLocation.ts
 +++ b/apps/web/src/components/sidebar/mainAppLocation.ts
 @@ -18,3 +18,4 @@

@@ -5,8 +5,30 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import { isListedThreadLineage } from "@t3tools/contracts";
+import {
+  isListedThreadLineage,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
 import type { Conversation } from "../portfolio/projects";
+
+// A pin, title or matching repository never grants a thread a PM role.
+export function isBriefSource(thread: OrchestrationV2AppThread | OrchestrationV2ThreadShell) {
+  return (
+    isListedThreadLineage(thread.lineage) &&
+    thread.lineage.rootThreadId === thread.id &&
+    thread.lineage.parentThreadId === null &&
+    thread.lineage.relationshipToParent === null &&
+    !thread.forkedFrom &&
+    !thread.workflowRun &&
+    // linkOrigin also appears on top-level PM launches. Only delegation makes one a child.
+    !thread.delegatedFrom &&
+    !thread.handoff &&
+    thread.archivedAt == null &&
+    thread.deletedAt == null &&
+    thread.settledOverride !== "settled"
+  );
+}
 
 function statusFor(thread: EnvironmentThreadShell): Conversation["status"] {
   const status = resolveThreadListStatus(thread);
@@ -49,6 +71,9 @@ export function conversations(threads: readonly EnvironmentThreadShell[], now: s
         branch: thread.branch,
         updatedAt: thread.updatedAt,
         status: statusFor(thread),
+        briefSource: isBriefSource(thread.source)
+          ? { worktree: thread.worktreePath, latest: thread.source.latestRunId }
+          : undefined,
       },
     ];
   });

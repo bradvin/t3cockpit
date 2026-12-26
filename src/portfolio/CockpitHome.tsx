@@ -13,6 +13,7 @@ import {
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { BriefPanel } from "../brief/BriefPanel";
 import { projectView, type CockpitSearch, type Inventory, type ProjectGroup } from "./projects";
 import { Checkouts, ProjectRow, ThreadRow } from "./ProjectRows";
 
@@ -107,9 +108,7 @@ function Projects({
           </Link>
         )}
         <p>
-          <T>
-            Showing T3 projects. Cockpit stars, PM assignments and tracked work are unavailable.
-          </T>
+          <T>Manage stars, PM assignments and tracked work in the private cockpit.</T>
         </p>
       </div>
     </>
@@ -187,6 +186,13 @@ export function CockpitHome({
                 <Notice>{gt`${{ machine: view.project.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
               ) : (
                 <>
+                  {view.project.machine.canReadBriefs && (
+                    <BriefPanel
+                      key={view.project.details.workspaceRoot}
+                      project={view.project.ref}
+                      threads={view.threads}
+                    />
+                  )}
                   <h2 className="mt-8 text-sm font-medium">
                     <T>Open threads</T>
                   </h2>

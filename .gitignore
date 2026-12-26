@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-review/
+dist-review-*/
 .t3/
 .cockpit*/
 .env

@@ -1,5 +1,5 @@
 import { projectKey } from "@t3tools/client-runtime/state/entities";
-import type { ScopedProjectRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { RunId, ScopedProjectRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { describeGroup, repositoryKey, type ProjectDetails } from "../native/repositories";
 
 export type CockpitSearch = { env?: string; project?: string; list?: true };
@@ -20,10 +20,12 @@ export type Machine = {
   label: string;
   state: "live" | "loading" | "offline";
   readOnly?: boolean;
+  canReadBriefs?: boolean;
 };
 
 export type Conversation = {
   ref: ScopedThreadRef;
+  briefSource?: { worktree: string | null; latest: RunId | null } | undefined;
   title: string;
   branch: string | null;
   updatedAt: string;

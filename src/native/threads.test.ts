@@ -15,6 +15,44 @@ const running = presentThreadShell(base.environmentId, {
   status: "running",
 });
 
+it("offers a linked top-level PM for reading but excludes delegated tasks and workflow steps", () => {
+  const linked = {
+    ...base.source,
+    createdBy: "agent" as const,
+    creationSource: "mcp" as const,
+    linkOrigin: { sessionId: "link", label: "Studio" },
+    latestRunId: run,
+  };
+  const rows = conversations(
+    [
+      presentThreadShell(base.environmentId, linked),
+      presentThreadShell(base.environmentId, {
+        ...linked,
+        delegatedFrom: {
+          environmentId: base.environmentId,
+          threadId: ThreadId.make("owner"),
+          title: "Parent",
+        },
+      }),
+      presentThreadShell(base.environmentId, {
+        ...linked,
+        workflowRun: {
+          environmentId: base.environmentId,
+          runId: run,
+          workflow: "Review",
+          step: "Check",
+        },
+      }),
+    ],
+    now,
+  );
+  expect(rows.map((row) => row.briefSource)).toEqual([
+    { worktree: null, latest: run },
+    undefined,
+    undefined,
+  ]);
+});
+
 it("includes the 21st wait, a wait without a question form, and a distinct approval", () => {
   const questions = Array.from({ length: 21 }, (_, i) => ({
     ...running,

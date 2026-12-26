@@ -1,6 +1,6 @@
 # t3cockpit
 
-A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. Open **Cockpit** in the sidebar to see which projects need a decision. Select a project and open a thread in T3's own chat. T3 handles questions and permissions separately. Opening a thread leaves both unanswered.
+A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. Look for **Cockpit** above **Search** in the left sidebar. T3 still opens your usual chat or draft. Select **Cockpit** to see which projects need a decision, then open a conversation in T3's own chat. Opening a thread leaves questions and permissions unanswered.
 
 ## Find a checkout
 
@@ -9,6 +9,14 @@ Cockpit groups projects by T3's repository identity. A single environment appear
 The first visit opens the checkout with the most urgent work. A question or approval takes priority over activity. Use **Environments** to change checkouts. Back, reload and the Cockpit breadcrumb preserve the selection. If the selected machine disconnects, its thread links stay hidden until it reconnects. You can still choose another available checkout.
 
 Cockpit reads T3's live project and thread lists. Linked machines can supply names without a project list. Use **Settings → Connections** to connect directly. The dashboard shows all available projects while private Cockpit stars, PM assignments, tracked work and scheduled check-ins remain in the standalone cockpit. T3 pins do not identify a PM or a starred project.
+
+## Read a PM brief
+
+Open a project, select its checkout and choose a top-level conversation in **PM brief preview**. Pick the PM thread you recognize. This selection lasts only while you are on the page. It starts no turn and changes no assignments or pins.
+
+**Goal**, **Next** and **Watch** come from labeled lines in the completed replies T3 has loaded. Each line shows its turn and time. **Earlier reply** means a newer reply or turn exists. A new plan clears an older warning unless the PM repeats it. **No recent update** means the loaded replies contain no applicable line. Choose **Open conversation** to see the context. A brief never establishes approval or completion.
+
+The private cockpit remains responsible for assigning or replacing a PM, starting work and scheduling checks. The pinned T3 [project update contract](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/packages/contracts/src/project.ts) lacks a revision-checked PM field. The packaged [desktop request policy](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/desktop/src/window/RemoteRequestHeaders.ts#L88) strips the origin on loopback requests, so the private service cannot verify it. The preview reads directly from T3.
 
 ## Build locally
 
@@ -45,8 +53,9 @@ You can keep using the desktop while developing. Source edits leave a selected b
 
 | Command | Effect |
 | --- | --- |
-| `npm test` | Builds in a temporary directory, runs fixture and navigation tests and checks the T3 workspace. Leaves both desktop folders untouched. |
+| `npm test` | Builds in a temporary directory, runs fixture and navigation tests and checks the T3 workspace. Leaves desktop folders untouched. |
 | `npm run build:review` | Runs the same checks and writes a separate `dist-review/` for trying changes while the desktop uses `dist/`. |
+| `npm run build:review -- --slot=pm` | Writes the checked build to `dist-review-pm/` while keeping `dist/` and `dist-review/` intact. Each slot name selects its own folder. |
 | `npm run build` | Replaces `dist/` after a successful build. A desktop watching it may reload. |
 
 Use **View → Use Custom Frontend…** to try the review folder or return to the previous build. For an upstream update, review the new tag and commit together, recheck the navigation patch, then test desktop navigation and restore before switching.

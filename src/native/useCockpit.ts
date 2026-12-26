@@ -38,6 +38,7 @@ export function useCockpit(): Inventory {
     machines.set(environmentId, {
       label,
       state: online ? "live" : syncing ? "loading" : "offline",
+      canReadBriefs: readable.has(environmentId),
       readOnly: readable.has(environmentId) && !writable.has(environmentId),
     });
   }
