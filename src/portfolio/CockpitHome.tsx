@@ -1,3 +1,4 @@
+import { Inbox } from "../work/Inbox";
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T, useGT } from "gt-react";
@@ -71,6 +72,7 @@ function Projects({
         </h1>
         {inventory.ready && <Badge variant="secondary">{groups.length}</Badge>}
       </div>
+      <Inbox inventory={inventory} />
       {!inventory.ready && (
         <Notice>
           <T>Loading projects…</T>
@@ -238,6 +240,7 @@ export function CockpitHome({
                       threads={view.threads}
                     />
                   )}
+                  <Inbox inventory={inventory} project={view.project} />
                   <h2 className="mt-8 text-sm font-medium">
                     <T>Open threads</T>
                   </h2>

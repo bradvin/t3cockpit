@@ -31,13 +31,15 @@ export function useCockpit(): Inventory {
   const writable = useEnvironmentsWithScope(environments, AuthOrchestrationOperateScope);
   const now = new Date(useSnoozeWakeClock(threads)).toISOString();
   const machines = new Map<string, Machine>();
-  for (const { environmentId, label, connection } of environments) {
+  for (const { environmentId, label, connection, serverConfig } of environments) {
     const phase = connection.phase;
     const online = phase === "connected" && live.has(environmentId);
     const syncing = phase === "connected" || phase === "connecting" || phase === "reconnecting";
     machines.set(environmentId, {
       label,
       state: online ? "live" : syncing ? "loading" : "offline",
+      workflows: serverConfig?.settings.workflowsEnabled === true,
+      canOperate: writable.has(environmentId),
       canReadBriefs: readable.has(environmentId),
       readOnly: readable.has(environmentId) && !writable.has(environmentId),
     });

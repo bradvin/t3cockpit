@@ -20,6 +20,8 @@ export type Machine = {
   label: string;
   state: "live" | "loading" | "offline";
   readOnly?: boolean;
+  workflows?: boolean;
+  canOperate?: boolean;
   canReadBriefs?: boolean;
 };
 

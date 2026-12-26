@@ -221,3 +221,49 @@ it("stars only the selected copy and keeps hidden attention visible in All", asy
   await screen.getByRole("button", { name: "All" }).click();
   await expect.element(screen.getByRole("link", { name: /Library.*Laptop/ })).toBeVisible();
 });
+
+it("keeps the workflow inbox scoped and opens the exact question in T3", async () => {
+  const { RunLinks } = await import("../work/Inbox");
+  const { WorkflowRun } = await import("@t3tools/contracts");
+  const { decodeUnknownSync } = await import("effect/Schema");
+  const run = decodeUnknownSync(WorkflowRun)({
+    runId: "run1",
+    workflow: "Review",
+    version: 1,
+    title: "Review build",
+    status: "waiting",
+    detail: null,
+    result: null,
+    pauses: 0,
+    retired: false,
+    resumesAt: null,
+    parentRunId: null,
+    parentStep: null,
+    tags: ["cockpit-project:shared"],
+    startedAt: "2026-01-01",
+    updatedAt: "2026-01-01",
+    endedAt: null,
+  });
+  const project = fixture().projects[1]!;
+  await using screen = await render(
+    <RunLinks
+      environmentId={studio}
+      project={project}
+      runs={[run, { ...run, runId: "other", tags: [], title: "Unrelated" }]}
+      questions={[
+        {
+          runId: "run1",
+          name: "gate",
+          request: { title: "Ready for QA?" },
+          thread: null,
+          askedAt: "today",
+        },
+      ]}
+    />,
+  );
+  expect(screen.container.textContent).not.toContain("Unrelated");
+  await screen.getByRole("link", { name: /Ready for QA/ }).click();
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.search).toEqual({ env: studio, run: "run1" }),
+  );
+});
