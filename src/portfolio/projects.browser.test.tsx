@@ -60,7 +60,7 @@ function Dashboard({ inventory = fixture() }: { inventory?: Inventory }) {
 it("keeps the exact environment and project through a native thread visit, Back and reload", async () => {
   expect(isSidebarUtilityPage("/cockpit")).toBe(true);
   expect(isSidebarUtilityPage("/cockpit/")).toBe(true);
-  await using screen = await render(<Dashboard />, { router: "/cockpit" });
+  await using screen = await render(<Dashboard />, { router: "/cockpit?list=true" });
   const router = screen.router!;
   await screen.getByRole("link", { name: /Library.*Studio/ }).click();
   const row = screen.getByRole("link", { name: /Waiting on Studio.*Needs input/ });
@@ -100,7 +100,9 @@ it("does not open stale cached threads or substitute another environment while r
 
 it("shows one repository row and selects the urgent checkout until another is explicitly chosen", async () => {
   const inventory = fixture("live", true);
-  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  await using screen = await render(<Dashboard inventory={inventory} />, {
+    router: "/cockpit?list=true",
+  });
   const router = screen.router!;
   const group = screen.getByRole("link", { name: /Library.*Needs attention/ });
   await expect.element(group).toBeVisible();
@@ -125,7 +127,9 @@ it("shows one repository row and selects the urgent checkout until another is ex
 it("keeps a reconnecting machine visible even without cached projects after startup", async () => {
   const inventory = fixture("loading", true);
   inventory.projects = inventory.projects.filter((p) => p.ref.environmentId === laptop);
-  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  await using screen = await render(<Dashboard inventory={inventory} />, {
+    router: "/cockpit?list=true",
+  });
   await expect.element(screen.getByText(/Connecting.*Studio/)).toBeVisible();
   await expect.element(screen.getByRole("link", { name: "Manage connections" })).toBeVisible();
   await expect.element(screen.getByRole("link", { name: /Library.*Laptop/ })).toBeVisible();
@@ -213,7 +217,7 @@ it("switches between Cockpit and standard T3, groups copies and keeps a live pro
 });
 
 it("stars only the selected copy and keeps hidden attention visible in All", async () => {
-  await using screen = await render(<Dashboard />, { router: "/cockpit" });
+  await using screen = await render(<Dashboard />, { router: "/cockpit?list=true" });
   await screen.getByRole("link", { name: /Library.*Studio/ }).click();
   await screen.getByRole("button", { name: "Star this checkout" }).click();
   await screen.getByRole("link", { name: "Cockpit" }).click();
@@ -271,7 +275,7 @@ it("keeps the workflow inbox scoped and opens the exact question in T3", async (
 });
 
 it("tracks work without starting a thread and separates environments", async () => {
-  await using screen = await render(<Dashboard />, { router: "/cockpit" });
+  await using screen = await render(<Dashboard />, { router: "/cockpit?list=true" });
   await screen.getByRole("link", { name: /Library.*Studio/ }).click();
   await screen.getByText(/Tracked work/).click();
   await screen.getByRole("textbox", { name: "Work brief" }).fill("Fix search");
@@ -319,7 +323,7 @@ it("requires matching workflow source and live revision before preparing a comma
 
 it("opens the starred checkout even when an unstarred sibling has a pending question", async () => {
   await using screen = await render(<Dashboard inventory={fixture("live", true)} />, {
-    router: "/cockpit",
+    router: "/cockpit?list=true",
   });
   await screen.getByRole("link", { name: /Library.*Needs attention/ }).click();
   await screen.getByRole("link", { name: /Laptop.*library/ }).click();
@@ -330,4 +334,94 @@ it("opens the starred checkout even when an unstarred sibling has a pending ques
   await screen.getByRole("link", { name: /Library.*Working/ }).click();
   await expect.element(screen.getByText("Laptop only")).toBeVisible();
   await screen.getByRole("button", { name: "Star this checkout" }).click();
+});
+
+it("defaults to a live cross-project inbox, preserving exact targets and the project browser", async () => {
+  const inventory = fixture();
+  const [a, b] = inventory.projects;
+  const first = a!.threads[0]!;
+  inventory.projects = [
+    {
+      ...a!,
+      threads: [
+        {
+          ...first,
+          status: "completed",
+          unread: true,
+          title: "Report ready",
+          preview: "All tests passed",
+        },
+        {
+          ...first,
+          ref: scopeThreadRef(laptop, ThreadId.make("old")),
+          status: "completed",
+          title: "Already read",
+        },
+        {
+          ...first,
+          ref: scopeThreadRef(laptop, ThreadId.make("busy")),
+          status: "working",
+          title: "Still running",
+        },
+        {
+          ...first,
+          ref: scopeThreadRef(laptop, ThreadId.make("approval")),
+          status: "approval",
+          title: "Install package",
+        },
+      ],
+    },
+    b!,
+  ];
+  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  await expect.element(screen.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  const content = screen.container.textContent!;
+  expect(content).not.toMatch(/Already read|Still running/);
+  expect(content.indexOf("Install package")).toBeLessThan(content.indexOf("Report ready"));
+  expect(content).toContain("All tests passed");
+  expect(screen.container.querySelector("button[aria-expanded]")).toBeNull();
+  await screen.getByRole("link", { name: "Projects" }).click();
+  await expect.element(screen.getByRole("button", { name: "Starred" })).toBeVisible();
+  await screen.getByRole("link", { name: "Inbox" }).click();
+  await screen.getByRole("link", { name: /Waiting on Studio/ }).click();
+  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/studio/review"));
+});
+
+it("removes stale requests and leaves unlinked workflow questions accessible", async () => {
+  const inventory = fixture("offline", true);
+  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  expect(screen.container.textContent).not.toContain("Waiting on Studio");
+  await expect.element(screen.getByText(/No pending items/)).toBeVisible();
+  await screen.rerender(
+    <Dashboard
+      inventory={{
+        ...inventory,
+        workflows: [
+          {
+            environmentId: laptop,
+            result: {
+              _tag: "Success",
+              value: {
+                workflows: [],
+                runs: [],
+                questions: [
+                  {
+                    runId: "gate",
+                    name: "ask",
+                    askedAt: "2026-01-01",
+                    request: { title: "Check release?" },
+                    thread: null,
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }}
+    />,
+  );
+  await screen.getByRole("link", { name: /Check release/ }).click();
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.search).toEqual({ env: laptop, run: "gate" }),
+  );
 });

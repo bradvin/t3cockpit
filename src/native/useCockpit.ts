@@ -1,3 +1,4 @@
+import { useUiStateStore } from "~/uiStateStore";
 import { serverEnvironment } from "~/state/server";
 import { withWorkflowStatus } from "../work/scope";
 import { useAtomValue } from "@effect/atom-react";
@@ -27,6 +28,7 @@ export function useCockpit(): Inventory {
   const projects = useProjects();
   // T3 hides delegated tasks with a listed parent, moved copies and tag-filtered threads.
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
+  const visits = useUiStateStore((s) => s.threadLastVisitedAtById);
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const live = useAtomValue(liveShellEnvironmentIdsAtom);
   const readable = useEnvironmentsWithScope(environments, AuthOrchestrationReadScope);
@@ -69,6 +71,7 @@ export function useCockpit(): Inventory {
     ready: isReady && bootstrapped,
     machines,
     peers: peerCoverage(machines, names, hosts.length),
-    projects: withWorkflowStatus(indexProjects(rows, conversations(threads, now)), reports),
+    workflows: reports,
+    projects: withWorkflowStatus(indexProjects(rows, conversations(threads, now, visits)), reports),
   };
 }

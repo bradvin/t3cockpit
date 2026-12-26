@@ -1,15 +1,23 @@
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
 import {
   threadFollowsConnection,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import {
   isListedThreadLineage,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
 import type { Conversation } from "../portfolio/projects";
 
 // A pin, title or matching repository never grants a thread a PM role.
@@ -31,7 +39,7 @@ export function isBriefSource(thread: OrchestrationV2AppThread | OrchestrationV2
 }
 
 function statusFor(thread: EnvironmentThreadShell): Conversation["status"] {
-  const status = resolveThreadListStatus(thread);
+  const status = resolveThreadListRowStatus(thread);
   switch (status) {
     case "input":
     case "approval":
@@ -52,7 +60,11 @@ function statusFor(thread: EnvironmentThreadShell): Conversation["status"] {
   return thread.latestRun?.status === "completed" ? "completed" : "idle";
 }
 
-export function conversations(threads: readonly EnvironmentThreadShell[], now: string) {
+export function conversations(
+  threads: readonly EnvironmentThreadShell[],
+  now: string,
+  visits: Readonly<Record<string, string>> = {},
+) {
   return threads.flatMap((thread) => {
     // T3 rolls child requests up to the listed parent. Forks remain independently selectable.
     if (
@@ -63,14 +75,28 @@ export function conversations(threads: readonly EnvironmentThreadShell[], now: s
       effectiveSnoozed(thread, { now })
     )
       return [];
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
+    const visited = {
+      ...thread,
+      lastVisitedAt:
+        resolveThreadLastVisitedAt(thread.lastVisitedAt, visits[scopedThreadKey(ref)]) ?? null,
+    };
+    const last = thread.source.latestVisibleMessage;
     return [
       {
         project: scopeProjectRef(thread.environmentId, thread.projectId),
-        ref: scopeThreadRef(thread.environmentId, thread.id),
+        ref,
+        directQuestion:
+          thread.source.pendingRuntimeRequest?.kind === "user_input" &&
+          !thread.source.pendingRuntimeRequest.userOnly
+            ? thread.source.pendingRuntimeRequest.id
+            : undefined,
+        unread: hasUnseenCompletion(visited),
+        preview: last?.role === "assistant" ? last.text.slice(0, 240) : undefined,
         title: thread.title,
         branch: thread.branch,
         updatedAt: thread.updatedAt,
-        status: statusFor(thread),
+        status: statusFor(visited),
         briefSource: isBriefSource(thread.source)
           ? { worktree: thread.worktreePath, latest: thread.source.latestRunId }
           : undefined,

@@ -1,10 +1,11 @@
 import { Tracked } from "../work/Tracked";
 import { ProjectTools } from "../work/Actions";
+import { InboxFeed } from "./InboxFeed";
 import { Inbox } from "../work/Inbox";
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T, useGT } from "gt-react";
-import { StarIcon } from "lucide-react";
+import { InboxIcon, StarIcon } from "lucide-react";
 import { copyKey, toggle, useStars } from "./preferences";
 import { useState, type ReactNode } from "react";
 
@@ -36,10 +37,12 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-function Projects({
+function Overview({
+  list,
   inventory,
   groups,
 }: {
+  list: boolean;
   inventory: Inventory;
   groups: readonly ProjectGroup[];
 }) {
@@ -75,13 +78,24 @@ function Projects({
     groups.length === 0;
   return (
     <>
-      <div className="flex items-center gap-2">
-        <h1 className="text-xl font-semibold tracking-tight">
-          <T>Projects</T>
-        </h1>
-        {inventory.ready && <Badge variant="secondary">{groups.length}</Badge>}
-      </div>
-      <Inbox inventory={inventory} />
+      {!list ? (
+        <InboxFeed inventory={inventory} />
+      ) : (
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">
+            <T>Projects</T>
+          </h1>
+          {inventory.ready && <Badge variant="secondary">{groups.length}</Badge>}
+          <Link
+            to="/cockpit"
+            search={{}}
+            className="ml-auto flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-accent max-sm:min-h-11"
+          >
+            <InboxIcon className="size-4" />
+            <T>Inbox</T>
+          </Link>
+        </div>
+      )}
       {!inventory.ready && (
         <Notice>
           <T>Loading projects…</T>
@@ -92,7 +106,7 @@ function Projects({
           <T>No projects available. Connect an environment or open a project in T3 Code.</T>
         </Notice>
       )}
-      {groups.length > 0 && (
+      {list && groups.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-1" role="group" aria-label={gt`Project filters`}>
           {(
             [
@@ -113,12 +127,12 @@ function Projects({
           ))}
         </div>
       )}
-      {groups.length > 0 && !shown.length && (
+      {list && groups.length > 0 && !shown.length && (
         <Notice>
           <T>No projects match this filter.</T>
         </Notice>
       )}
-      {shown.length > 0 && (
+      {list && shown.length > 0 && (
         <ul className="mt-5 divide-y border-y">
           {shown.map((group) => (
             <li key={group.key}>
@@ -202,7 +216,9 @@ export function CockpitHome({
         className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
-          {view.kind === "overview" && <Projects inventory={inventory} groups={view.groups} />}
+          {view.kind === "overview" && (
+            <Overview list={!!search.list} inventory={inventory} groups={view.groups} />
+          )}
           {view.kind === "loading" && (
             <Notice>
               <T>Loading project…</T>

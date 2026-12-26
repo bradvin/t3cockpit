@@ -1,14 +1,22 @@
 # t3cockpit
 
-A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Click the Cockpit label to return to the dashboard. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
+A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Click the Cockpit label to return to the inbox. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
 
-## Find work that needs attention
+## Clear the inbox
 
-Search the sidebar or filter the dashboard by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
+Cockpit opens to **Inbox** across connected projects. **Needs attention** collects pending questions, approvals, paused workflows and failures. **Unread replies** uses T3’s own visit history. Each row identifies the project and machine when known. Opening the inbox alone sends nothing. Offline machines and incomplete workflow results are flagged separately.
+
+Choose **Answer** on a thread question to select options or type a reply, then **Send answer** to submit it to T3. This can resume the agent. Closing the panel keeps your answer while the item stays on this page. Navigating away discards unsent inline answers. If submission is uncertain, check the conversation before trying again.
+
+Use the row link for attachments, existing T3 drafts, child requests, multiple pending requests or questions that cannot be answered here. Permissions and workflow decisions open in their native T3 views.
+
+## Browse projects
+
+Choose **Projects** to see the directory. Search the sidebar or filter the directory by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
 
 Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project to see every checkout and path. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
 
-The workflow inbox links to T3’s pending questions. Project history shows runs associated with the selected project on that machine. Follow a link to inspect the evidence and respond in T3. Opening Cockpit sends no answers and starts no agent.
+Workflow questions link directly to the run in T3. Project history shows runs associated with the selected project on that machine. Follow a link to inspect the evidence and respond in T3. Opening Cockpit sends no answers and starts no agent.
 
 ## Work with a PM
 

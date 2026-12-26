@@ -1,5 +1,12 @@
 import { projectKey } from "@t3tools/client-runtime/state/entities";
-import type { RunId, ScopedProjectRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type {
+  WorkflowRunsSnapshot,
+  EnvironmentId,
+  RunId,
+  ScopedProjectRef,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describeGroup, repositoryKey, type ProjectDetails } from "../native/repositories";
 
 export type CockpitSearch = { env?: string; project?: string; list?: true };
@@ -9,7 +16,8 @@ function validId(value: unknown): string {
 }
 
 export function cockpitSearch(raw: Record<string, unknown>): CockpitSearch {
-  if (raw.env === undefined && raw.project === undefined) return {};
+  if (raw.env === undefined && raw.project === undefined)
+    return raw.list === true ? { list: true } : {};
   // Keep the selected copy when returning to the list, without any persisted preferences.
   const env = validId(raw.env);
   const project = validId(raw.project);
@@ -27,6 +35,9 @@ export type Machine = {
 
 export type Conversation = {
   ref: ScopedThreadRef;
+  unread?: boolean;
+  directQuestion?: string | undefined;
+  preview?: string | undefined;
   briefSource?: { worktree: string | null; latest: RunId | null } | undefined;
   title: string;
   branch: string | null;
@@ -83,6 +94,10 @@ export type Inventory = {
   ready: boolean;
   machines: ReadonlyMap<string, Machine>;
   projects: readonly Project[];
+  workflows?: readonly {
+    environmentId: EnvironmentId;
+    result: { _tag: "Initial" | "Failure" } | { _tag: "Success"; value: WorkflowRunsSnapshot };
+  }[];
   peers?: { linkedOnly: string[]; incomplete: boolean; loading: boolean };
 };
 
