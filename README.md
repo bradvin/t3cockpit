@@ -18,6 +18,14 @@ Open a project, select its checkout and choose a top-level conversation in **PM 
 
 The private cockpit remains responsible for assigning or replacing a PM, starting work and scheduling checks. The pinned T3 [project update contract](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/packages/contracts/src/project.ts) lacks a revision-checked PM field. The packaged [desktop request policy](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/desktop/src/window/RemoteRequestHeaders.ts#L88) strips the origin on loopback requests, so the private service cannot verify it. The preview reads directly from T3.
 
+## Check for existing schedules
+
+Select a conversation in **PM brief preview** to see T3 tasks bound to that thread in the selected project and environment. Select a task title to inspect it in T3 settings. A dispatch status describes sending the task. It cannot establish that the work finished. An empty list says nothing about private PM check-ins, tasks that create new threads or other machines.
+
+The desktop only reads schedules. The private cockpit remains the sole PM scheduler. Check there before scheduling similar work in T3. No migration, background model turn or automatic reply runs when you open this view.
+
+Checked builds test the pinned server using in-memory fixtures. The [scheduled task probe](integration/check-in.test.patch) reproduces a send after an unreadable queue. The [workflow test](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/Workflows.test.ts#L1547-L1582) demonstrates extra correction turns. [Continuing a thread](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/WorkflowAgentThreads.ts#L181-L207) also keeps its permissions. Recheck these limits on upgrades. Unattended checks require enforced read-only assessment, a separate action limit, verifiable receipts and recovery without replay.
+
 ## Build locally
 
 Use Git, tar, Node.js, npm and [Vite+](https://viteplus.dev/guide/). Check **About T3 Code** against [UPSTREAM_VERSION](UPSTREAM_VERSION) before loading the frontend. The build expects a local T3 Code Git checkout with that release tag at `../t3code`. For another location, set `T3CODE_SOURCE` to its path. Its working files and current branch stay untouched.

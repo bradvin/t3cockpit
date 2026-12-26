@@ -8,6 +8,7 @@ import { useEnvironmentThread } from "~/state/threads";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import type { Conversation } from "../portfolio/projects";
 import { readBrief, type Brief, type Field } from "./brief";
+import { ThreadSchedules } from "./ThreadSchedules";
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -71,6 +72,7 @@ function SelectedBrief({ project, source }: { project: ScopedProjectRef; source:
         <T>Open conversation</T>
         <ArrowUpRightIcon aria-hidden className="size-3.5" />
       </Link>
+      <ThreadSchedules project={project} threadId={source.ref.threadId} />
     </>
   );
 }

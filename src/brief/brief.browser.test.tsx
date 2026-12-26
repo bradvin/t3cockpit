@@ -7,6 +7,8 @@ import {
 import {
   EnvironmentId,
   ProjectId,
+  ScheduledTaskId,
+  type ScheduledTask,
   ThreadId,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
@@ -15,6 +17,7 @@ import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { SidebarProvider } from "~/components/ui/sidebar";
 import { environmentThreadStateAtom } from "~/state/threads";
+import { serverEnvironment } from "~/state/server";
 import { makeThreadProjectionFixture } from "~/test-fixtures";
 import { threadWithHistory } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
@@ -22,6 +25,7 @@ import { CockpitNavigation } from "../portfolio/CockpitNavigation";
 import { CockpitHome } from "../portfolio/CockpitHome";
 import { indexProjects } from "../portfolio/projects";
 import { readBrief } from "./brief";
+import { ThreadSchedules } from "./ThreadSchedules";
 
 const base = makeThreadProjectionFixture();
 const { thread } = base;
@@ -49,10 +53,37 @@ function history(first: string, last: string): OrchestrationV2ThreadProjection {
 }
 
 const detail = environmentThreadStateAtom(project.environmentId, thread.id);
+const schedules = serverEnvironment.scheduledTasksLive({
+  environmentId: project.environmentId,
+  input: {},
+});
+const task: ScheduledTask = {
+  id: ScheduledTaskId.make("review"),
+  title: "Daily review",
+  projectId: project.projectId,
+  threadId: thread.id,
+  prompt: "Private instructions",
+  enabled: true,
+  schedule: { type: "interval", everyMs: 60000 },
+  workspaceStrategy: { type: "root" },
+  modelSelection: thread.modelSelection,
+  runtimeMode: "approval-required",
+  interactionMode: "default",
+  createdBy: "user",
+  creationSource: "web",
+  createdAt: source.updatedAt,
+  updatedAt: source.updatedAt,
+  lastRunStatus: "failed",
+  lastRunError: "Private error",
+  lastRunAt: source.updatedAt,
+  nextRunAt: "2027-01-01T09:00:00Z",
+  runCount: 1,
+};
 
 function Fixture({ available, root }: { available: boolean; root: string }) {
   // Keep the zero-TTL fixture alive between rendering and selecting a thread.
   useAtomMount(detail);
+  useAtomMount(schedules);
   const machine = { label: "Laptop", state: "live" as const, canReadBriefs: true };
   const details = {
     environmentId: project.environmentId,
@@ -82,7 +113,27 @@ function panel(status: EnvironmentThreadStatus = "live", available = true, root 
   const state = { ...EMPTY_ENVIRONMENT_THREAD_STATE, status, data: Option.some(projection) };
   return (
     <RegistryProvider
-      initialValues={[[detail, AsyncResult.success(state), { skipInitialRun: true }]]}
+      initialValues={[
+        [detail, AsyncResult.success(state), { skipInitialRun: true }],
+        [
+          schedules,
+          AsyncResult.success({
+            tasks: [
+              task,
+              {
+                ...task,
+                id: ScheduledTaskId.make("paused"),
+                title: "Weekly recap",
+                enabled: false,
+                lastRunStatus: "never",
+              },
+              { ...task, title: "Another project", projectId: ProjectId.make("other") },
+              { ...task, title: "Another thread", threadId: ThreadId.make("other") },
+            ],
+          }),
+          { skipInitialRun: true },
+        ],
+      ]}
     >
       <Fixture available={available} root={root} />
     </RegistryProvider>
@@ -101,6 +152,54 @@ it("labels Cockpit even outside the dashboard and navigates without a hover", as
   await entry.click();
   await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/cockpit"));
   await expect.element(entry).toHaveAttribute("aria-current", "page");
+});
+
+it("shows only native tasks for the selected thread and hands off to the exact T3 settings page", async () => {
+  await using screen = await render(panel());
+  expect(screen.container.textContent).not.toContain(task.title);
+  await screen.getByRole("combobox").selectOptions(thread.id);
+  const schedulesView = screen.getByRole("region", { name: "T3 schedules" });
+  await expect.element(schedulesView.getByText(/Last dispatch failed/)).toBeVisible();
+  await expect.element(schedulesView.getByText("Disabled")).toBeVisible();
+  expect(screen.container.textContent).not.toMatch(
+    /Another project|Another thread|Private instructions|Private error/,
+  );
+  expect(schedulesView.element().querySelector("button")).toBeNull();
+  await schedulesView.getByRole("link", { name: task.title }).click();
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.pathname).toBe("/settings/scheduled-tasks"),
+  );
+  expect(screen.router!.state.location.search).toEqual({
+    environmentId: project.environmentId,
+    taskId: task.id,
+  });
+});
+
+it("never substitutes tasks from another machine, or treats a failed schedule read as empty", async () => {
+  const other = { ...project, environmentId: EnvironmentId.make("studio") };
+  const remote = serverEnvironment.scheduledTasksLive({
+    environmentId: other.environmentId,
+    input: {},
+  });
+  for (const [key, result] of [
+    ["empty", AsyncResult.success({ tasks: [] })],
+    ["failed", AsyncResult.fail(new Error("Private failure"))],
+  ] as const) {
+    await using screen = await render(
+      <RegistryProvider
+        initialValues={[
+          [schedules, AsyncResult.success({ tasks: [task] }), { skipInitialRun: true }],
+          [remote, result, { skipInitialRun: true }],
+        ]}
+      >
+        <ThreadSchedules project={other} threadId={thread.id} />
+      </RegistryProvider>,
+    );
+    await expect
+      .element(screen.getByText(key === "empty" ? /No T3 tasks listed/ : /Could not verify/))
+      .toBeVisible();
+    expect(screen.container.textContent).not.toMatch(/Daily review|Private failure/);
+  }
 });
 
 it("only opens a selected brief, labels older lines, retires superseded risks and links to its source", async () => {

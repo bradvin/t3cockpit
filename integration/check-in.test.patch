@@ -1,0 +1,34 @@
+--- a/apps/server/src/scheduledTasks/ScheduledTaskService.test.ts
++++ b/apps/server/src/scheduledTasks/ScheduledTaskService.test.ts
+@@ -1107,3 +1107,3 @@
+
+-it.effect("a task paused while the scheduler checks for a queued run does not start", () =>
++const checkQueue = (pause: boolean) =>
+   Effect.gen(function* () {
+@@ -1124,3 +1124,7 @@
+                 Effect.andThen(Deferred.await(releaseLookup)),
+-                Effect.as({ runs: [], providerThreads: [], messages: [] } as never),
++                Effect.andThen(
++                  pause
++                    ? Effect.succeed({ runs: [], providerThreads: [], messages: [] } as never)
++                    : Effect.fail(new Orchestrator.OrchestratorProjectionError({ threadId })),
++                ),
+               ),
+@@ -1168,2 +1172,8 @@
+
++      if (!pause) {
++        yield* Deferred.succeed(releaseLookup, undefined);
++        yield* TestClock.adjust("1 second");
++        assert.equal(yield* Ref.get(sends), 1);
++        return;
++      }
+       const paused = yield* service.setEnabled({ id: task.id, enabled: false });
+@@ -1179,3 +1189,6 @@
+     }).pipe(Effect.provide(layer));
+-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+-);
++  }).pipe(Effect.provide(SqlitePersistence.layerMemory));
++it.effect("a task paused while the scheduler checks for a queued run does not start", () =>
++  checkQueue(true),
++);
++it.effect("Cockpit compatibility: a failed queue read still dispatches", () => checkQueue(false));

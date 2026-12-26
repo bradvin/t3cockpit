@@ -72,6 +72,18 @@ try {
   env.PATH = join(build, "node_modules/.bin") + delimiter + env.PATH;
   run(web, "vp", "build");
   if (testOnly || review) {
+    // Probe the pinned server with its in-memory fixtures. This patch only touches tests.
+    run(build, "git", "apply", "--whitespace=error", join(root, "integration/check-in.test.patch"));
+    run(
+      join(build, "apps/server"),
+      "vp",
+      "test",
+      "run",
+      "src/scheduledTasks/ScheduledTaskService.test.ts",
+      "src/workflows/Workflows.test.ts",
+      "-t",
+      "a task paused while|Cockpit compatibility|an agent returns checked data",
+    );
     run(
       web,
       "vp",
