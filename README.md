@@ -57,16 +57,11 @@ npx --yes playwright@1.64.1 install --only-shell chromium
 npm test
 ```
 
-You can keep using the desktop while developing. Source edits leave a selected build folder alone. T3 reloads the window when that folder's build changes, so save unsent work before replacing it or switching folders.
+Use `npm test` while developing. It builds in a temporary directory, runs the server and browser tests and checks the T3 workspace. It leaves the desktop build untouched.
 
-| Command | Effect |
-| --- | --- |
-| `npm test` | Builds in a temporary directory, runs fixture and navigation tests and checks the T3 workspace. Leaves desktop folders untouched. |
-| `npm run build:review` | Runs the same checks and writes a separate `dist-review/` for trying changes while the desktop uses `dist/`. |
-| `npm run build:review -- --slot=pm` | Writes the checked build to `dist-review-pm/` while keeping `dist/` and `dist-review/` intact. Each slot name selects its own folder. |
-| `npm run build` | Replaces `dist/` after a successful build. A desktop watching it may reload. |
+When you are ready to switch, save unsent work and run `npm run build`. It replaces the single `dist/` folder only after a successful build. T3 reloads the window if it watches that folder. If you previously used a review folder, select `dist/` once in **View → Use Custom Frontend…**.
 
-Use **View → Use Custom Frontend…** to try the review folder or return to the previous build. For an upstream update, review the new tag and commit together, recheck the navigation patch, then test desktop navigation and restore before switching.
+For an upstream update, review the new tag and commit together, recheck the navigation patch, then test desktop navigation and restore before switching.
 
 ## License
 

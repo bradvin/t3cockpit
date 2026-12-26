@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:review": "node scripts/build.mjs --review",
     "test": "node scripts/build.mjs --check"
   }
 }

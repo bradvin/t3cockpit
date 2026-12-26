@@ -29,13 +29,10 @@ const commit = execFileSync(
 if (commit !== expected) throw new Error(`Unexpected T3 Code commit for ${version}: ${commit}`);
 
 // T3 reloads on a change to the selected folder. Tests never replace a desktop build.
-const { values: { review, check: testOnly, slot } } = parseArgs({
-  options: { review: { type: "boolean" }, check: { type: "boolean" }, slot: { type: "string" } },
+const { values: { check: testOnly } } = parseArgs({
+  options: { check: { type: "boolean" } },
 });
-if (slot !== undefined && (!review || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(slot))) {
-  throw new Error("Use --slot with --review and a short lowercase name such as pm.");
-}
-const dest = join(root, slot ? `dist-review-${slot}` : review ? "dist-review" : "dist");
+const dest = join(root, "dist");
 if (
   !testOnly &&
   existsSync(dest) &&
@@ -71,7 +68,7 @@ try {
   // Run the release's own Vite+ binary so the runner and tests share one module instance.
   env.PATH = join(build, "node_modules/.bin") + delimiter + env.PATH;
   run(web, "vp", "build");
-  if (testOnly || review) {
+  if (testOnly) {
     // Probe the pinned server with its in-memory fixtures. This patch only touches tests.
     run(build, "git", "apply", "--whitespace=error", join(root, "integration/check-in.test.patch"));
     run(
