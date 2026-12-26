@@ -1,30 +1,162 @@
-import { Link, useLocation } from "@tanstack/react-router";
-import { T } from "gt-react";
-import { ChevronRightIcon, GaugeIcon } from "lucide-react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+import { GaugeIcon, SearchIcon, StarIcon } from "lucide-react";
+import { useState } from "react";
 import { useSidebarMobile } from "~/components/ui/sidebar";
+import { Switch } from "~/components/ui/switch";
+import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { cn } from "~/lib/utils";
+import { useCockpit } from "../native/useCockpit";
+import { cockpitSearch, groupProjects, type Inventory, type Project } from "./projects";
+import { copyKey, useCockpitMode, useStars } from "./preferences";
 
 export function CockpitNavigation() {
+  const [enabled, setEnabled] = useCockpitMode();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const active = useLocation({ select: (location) => /^\/cockpit\/?$/.test(location.pathname) });
+  const active = useLocation({ select: (loc) => /^\/cockpit\/?$/.test(loc.pathname) });
+  const navigate = useNavigate();
+  const gt = useGT();
+  const close = () => {
+    if (isMobile) setOpenMobile(false);
+  };
   return (
-    <Link
-      to="/cockpit"
-      search={{}}
-      aria-current={active ? "page" : undefined}
-      onClick={() => {
-        if (isMobile) setOpenMobile(false);
-      }}
+    <div className="flex h-10 shrink-0 items-center gap-2 rounded-md px-2 text-sm font-medium text-sidebar-foreground">
+      <Link
+        to="/cockpit"
+        search={{}}
+        aria-current={active ? "page" : undefined}
+        onClick={() => {
+          setEnabled(true);
+          close();
+        }}
+        className="flex flex-1 items-center gap-2 hover:underline"
+      >
+        <GaugeIcon aria-hidden className="size-4 text-info-foreground" />
+        <T>Cockpit</T>
+      </Link>
+      <Switch
+        aria-label={gt`Cockpit view`}
+        checked={enabled}
+        onCheckedChange={(next) => {
+          setEnabled(next);
+          if (next && !active) {
+            void navigate({ to: "/cockpit", search: {} });
+          }
+          if (!next && active) {
+            void navigate({ to: "/" });
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function StateLabel({ state, count }: { state: Project["state"]; count: number }) {
+  const gt = useGT();
+  const labels = {
+    attention: gt`Needs input`,
+    working: gt`Working`,
+    idle: gt`Idle`,
+    offline: gt`Offline`,
+    loading: gt`Syncing`,
+    failed: gt`Failed`,
+    ready: gt`Ready`,
+    finished: gt`Finished`,
+    blocked: gt`Blocked`,
+    queued: gt`Queued`,
+  };
+  return (
+    <span
       className={cn(
-        "mb-1 flex h-9 shrink-0 items-center gap-2 rounded-md px-2 text-sm font-medium text-sidebar-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        active
-          ? "bg-info/16 dark:bg-info/24"
-          : "bg-info/7 hover:bg-info/12 dark:bg-info/12 dark:hover:bg-info/20",
+        "flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground",
+        state === "working" && "text-info-foreground",
+        state === "attention" && "text-warning-foreground",
+        state === "failed" && "text-destructive",
       )}
     >
-      <GaugeIcon aria-hidden className="size-4 text-info-foreground" />
-      <T>Cockpit</T>
-      <ChevronRightIcon aria-hidden className="ml-auto size-3.5 text-sidebar-muted-foreground" />
-    </Link>
+      <span className="size-1.5 rounded-full bg-current" />
+      {labels[state]}
+      {count > 1 && " " + count}
+    </span>
   );
+}
+export function CockpitProjects({ inventory }: { inventory: Inventory }) {
+  const gt = useGT();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const loc = useLocation();
+  const search = cockpitSearch(loc.pathname === "/cockpit" ? loc.search : {});
+  const [query, setQuery] = useState("");
+  const [stars] = useStars();
+  const { groups } = groupProjects(inventory.projects, search);
+  const visible = groups.filter((group) =>
+    [group.title, ...group.copies.map((copy) => copy.details.title)].some((title) =>
+      title.toLowerCase().includes(query.trim().toLowerCase()),
+    ),
+  );
+  return (
+    <nav aria-label={gt`Cockpit projects`} className="min-w-0 pb-3">
+      <label className="mx-1 mb-3 flex items-center gap-2 rounded-lg border bg-background px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">
+        <SearchIcon className="size-4" />
+        <input
+          type="search"
+          aria-label={gt`Find project`}
+          placeholder={gt`Find project`}
+          className="h-8 min-w-0 flex-1 text-sm text-foreground outline-none"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      <div className="mb-1 flex items-center justify-between px-2 text-xs font-medium text-muted-foreground">
+        <T>Projects</T>
+        <span>{visible.length}</span>
+      </div>
+      {visible.map((group) => {
+        const { ref } = group.target;
+        const selected =
+          !search.list && search.env === ref.environmentId && search.project === ref.projectId;
+        const starred = group.copies.some((copy) => stars.includes(copyKey(copy)));
+        return (
+          <Link
+            key={group.key}
+            to="/cockpit"
+            search={{ env: ref.environmentId, project: ref.projectId }}
+            aria-current={selected ? "page" : undefined}
+            title={group.title}
+            className={cn(
+              "flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring",
+              selected && "bg-sidebar-accent text-sidebar-accent-foreground",
+            )}
+            onClick={() => {
+              if (isMobile) setOpenMobile(false);
+            }}
+          >
+            <ProjectFavicon project={group.target.details} className="size-4 shrink-0" defer />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <span className="truncate">{group.title}</span>
+                {starred && (
+                  <StarIcon
+                    className="size-3 shrink-0 fill-current text-warning-foreground"
+                    aria-label={gt`Starred`}
+                  />
+                )}
+              </div>
+              {group.machine && (
+                <div className="truncate text-xs text-muted-foreground">{group.machine}</div>
+              )}
+            </div>
+            <StateLabel state={group.state} count={group.attention} />
+          </Link>
+        );
+      })}
+      {visible.length === 0 && (
+        <p className="p-2 text-xs text-muted-foreground">
+          {inventory.ready ? gt`No matching projects` : gt`Loading projects…`}
+        </p>
+      )}
+    </nav>
+  );
+}
+export function LiveCockpitProjects() {
+  return <CockpitProjects inventory={useCockpit()} />;
 }

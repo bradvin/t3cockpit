@@ -1,10 +1,36 @@
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -274,2 +274,3 @@
+@@ -274,2 +274,4 @@
  } from "./sidebar/SidebarThreadGroup";
-+import { CockpitNavigation } from "../cockpit/portfolio/CockpitNavigation";
++import { useCockpitMode } from "../cockpit/portfolio/preferences";
++import { CockpitNavigation, LiveCockpitProjects } from "../cockpit/portfolio/CockpitNavigation";
  import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
-@@ -3455,2 +3456,3 @@
+@@ -973,2 +975,24 @@
+ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
++  const [cockpit] = useCockpitMode();
++  if (!cockpit) return <ThreadSidebar routeReveal={routeReveal} />;
++  return (
++    <SidebarFolderDrop>
++      <SidebarChromeHeader isElectron={isElectron} />
++      <SidebarContent
++        fixedHeader={
++          <SidebarGroup>
++            <CockpitNavigation />
++          </SidebarGroup>
++        }
++      >
++        <SidebarGroup>
++          <LiveCockpitProjects />
++        </SidebarGroup>
++      </SidebarContent>
++      <SidebarChromeFooter />
++    </SidebarFolderDrop>
++  );
++}
++
++function ThreadSidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
+   const gt = useGT();
+@@ -3455,2 +3479,3 @@
            <SidebarGroup className="z-[1]">
 +            <CockpitNavigation />
              <SidebarThreadHeader

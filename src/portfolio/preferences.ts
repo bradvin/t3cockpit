@@ -1,0 +1,22 @@
+import * as Schema from "effect/Schema";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import type { ProjectSource } from "./projects";
+
+// Device preferences only. A saved selection never authorizes work.
+export function copyKey({ ref, details }: Pick<ProjectSource, "ref" | "details">) {
+  return JSON.stringify([
+    ref.environmentId,
+    ref.projectId,
+    details.workspaceRoot,
+    details.repositoryIdentity?.canonicalKey,
+  ]);
+}
+export function useCockpitMode() {
+  return useLocalStorage("t3cockpit:sidebar:v1", false, Schema.Boolean);
+}
+export function useStars() {
+  return useLocalStorage("t3cockpit:stars:v1", [], Schema.Array(Schema.String));
+}
+export function toggle(keys: readonly string[], key: string) {
+  return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];
+}

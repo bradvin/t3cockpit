@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T, useGT } from "gt-react";
-import type { ReactNode } from "react";
+import { StarIcon } from "lucide-react";
+import { copyKey, toggle, useStars } from "./preferences";
+import { useState, type ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { SidebarInset } from "~/components/ui/sidebar";
@@ -32,6 +34,13 @@ function Projects({
   inventory: Inventory;
   groups: readonly ProjectGroup[];
 }) {
+  const [stars] = useStars();
+  const [filter, setFilter] = useState("all");
+  const shown = groups.filter(
+    (g) =>
+      filter === "all" ||
+      (filter === "attention" ? g.attention > 0 : g.copies.some((c) => stars.includes(copyKey(c)))),
+  );
   const { peers } = inventory;
   const titles = new Set<string>();
   const duplicates = new Set<string>();
@@ -73,8 +82,34 @@ function Projects({
         </Notice>
       )}
       {groups.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1" role="group" aria-label={gt`Project filters`}>
+          {(
+            [
+              ["all", gt`All`],
+              ["attention", gt`Needs attention`],
+              ["stars", gt`Starred`],
+            ] as const
+          ).map(([key, text]) => (
+            <button
+              key={key}
+              type="button"
+              className="rounded-md px-3 py-1.5 text-sm hover:bg-accent aria-pressed:bg-secondary aria-pressed:font-medium"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      {groups.length > 0 && !shown.length && (
+        <Notice>
+          <T>No projects match this filter.</T>
+        </Notice>
+      )}
+      {shown.length > 0 && (
         <ul className="mt-5 divide-y border-y">
-          {groups.map((group) => (
+          {shown.map((group) => (
             <li key={group.key}>
               <ProjectRow group={group} duplicate={duplicates.has(group.title)} />
             </li>
@@ -107,9 +142,6 @@ function Projects({
             <T>Manage connections</T>
           </Link>
         )}
-        <p>
-          <T>Manage stars, PM assignments and tracked work in the private cockpit.</T>
-        </p>
       </div>
     </>
   );
@@ -123,6 +155,7 @@ export function CockpitHome({
   search: CockpitSearch;
 }) {
   const gt = useGT();
+  const [stars, setStars] = useStars();
   const view = projectView(inventory, search);
   return (
     <SidebarInset {...workspaceAreaProps("cockpit", 1)} className="h-dvh min-h-0 overflow-hidden">
@@ -174,9 +207,21 @@ export function CockpitHome({
           )}
           {view.kind === "project" && (
             <>
-              <h1 className="break-words text-xl font-semibold tracking-tight">
-                {view.group.title}
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight">
+                  {view.group.title}
+                </h1>
+                <button
+                  type="button"
+                  aria-label={gt`Star this checkout`}
+                  title={gt`Star this checkout`}
+                  aria-pressed={stars.includes(copyKey(view.project))}
+                  onClick={() => setStars((keys) => toggle(keys, copyKey(view.project)))}
+                  className="group rounded-md p-2 hover:bg-accent"
+                >
+                  <StarIcon className="size-4 group-aria-pressed:fill-current group-aria-pressed:text-warning-foreground" />
+                </button>
+              </div>
               <Checkouts group={view.group} />
               {view.project.machine.state === "loading" ? (
                 <Notice>

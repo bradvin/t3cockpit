@@ -1,3 +1,4 @@
+import "~/index.css";
 import { useLocation } from "@tanstack/react-router";
 import { isSidebarUtilityPage } from "~/components/sidebar/mainAppLocation";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -181,4 +182,42 @@ it("distinguishes loading from empty, and rejects incomplete or malformed bookma
     );
     await expect.element(screen.getByText(/This project is unavailable/)).toBeVisible();
   }
+});
+
+it("switches between Cockpit and standard T3, groups copies and keeps a live project filter", async () => {
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const { CockpitNavigation, CockpitProjects } = await import("./CockpitNavigation");
+  await using screen = await render(
+    <SidebarProvider>
+      <CockpitNavigation />
+      <CockpitProjects inventory={fixture("live", true)} />
+    </SidebarProvider>,
+    { router: "/" },
+  );
+  const mode = screen.getByRole("switch", { name: "Cockpit view" });
+  if (mode.element().getAttribute("aria-checked") === "true") await mode.click();
+  await mode.click();
+  await expect.element(mode).toHaveAttribute("aria-checked", "true");
+  await expect.element(screen.getByRole("link", { name: /Library.*Needs input/ })).toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/Studio|Laptop/);
+  await screen.getByRole("searchbox").fill("abc");
+  await expect.element(screen.getByText("No matching projects")).toBeVisible();
+  await screen.getByRole("searchbox").fill("");
+  await screen.getByRole("link", { name: /Library/ }).click();
+  await vi.waitFor(() => expect(screen.router!.state.location.search).toEqual(search));
+  await mode.click();
+  await expect.element(mode).toHaveAttribute("aria-checked", "false");
+  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/"));
+});
+
+it("stars only the selected copy and keeps hidden attention visible in All", async () => {
+  await using screen = await render(<Dashboard />, { router: "/cockpit" });
+  await screen.getByRole("link", { name: /Library.*Studio/ }).click();
+  await screen.getByRole("button", { name: "Star this checkout" }).click();
+  await screen.getByRole("link", { name: "Cockpit" }).click();
+  await screen.getByRole("button", { name: "Starred" }).click();
+  await expect.element(screen.getByRole("link", { name: /Library.*Studio/ })).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Laptop");
+  await screen.getByRole("button", { name: "All" }).click();
+  await expect.element(screen.getByRole("link", { name: /Library.*Laptop/ })).toBeVisible();
 });
