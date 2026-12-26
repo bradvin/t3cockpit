@@ -7,6 +7,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
+import { copyKey } from "./preferences";
 import { CockpitHome } from "./CockpitHome";
 import { cockpitSearch, indexProjects, type Inventory, type Machine } from "./projects";
 
@@ -193,9 +194,60 @@ it("distinguishes loading from empty, and rejects incomplete or malformed bookma
   }
 });
 
-it("switches between Cockpit and standard T3, groups copies and keeps a live project filter", async () => {
+function withStars(inventory: Inventory, cleanup: DisposableStack) {
+  const storageKey = "t3cockpit:stars:v1";
+  const previous = localStorage.getItem(storageKey);
+  cleanup.defer(() => {
+    if (previous === null) localStorage.removeItem(storageKey);
+    else localStorage.setItem(storageKey, previous);
+  });
+  localStorage.setItem(storageKey, JSON.stringify(inventory.projects.map(copyKey)));
+}
+
+it("opens All projects from an empty sidebar and stars only the checkout found by search", async () => {
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const { CockpitProjects } = await import("./CockpitNavigation");
+  const inventory = fixture("live", true);
+  using cleanup = new DisposableStack();
+  withStars({ ...inventory, projects: [] }, cleanup);
+  await using screen = await render(
+    <SidebarProvider className="flex-col">
+      <CockpitProjects inventory={inventory} />
+      <Dashboard inventory={inventory} />
+    </SidebarProvider>,
+    { router: "/cockpit" },
+  );
+  const nav = screen.getByRole("navigation", { name: "Cockpit projects" });
+  const empty = nav.getByText(/No starred projects/);
+  await expect.element(empty).toBeVisible();
+  expect(nav.element().querySelector("input")).toBeNull();
+  await expect.element(nav.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
+  await nav.getByRole("link", { name: "All projects" }).click();
+  const field = screen.getByRole("searchbox", { name: "Search projects" });
+  await field.fill("missing");
+  await expect.element(screen.getByText("No matching projects")).toBeVisible();
+  await field.fill("LAPTOP");
+  const star = screen.getByRole("button", { name: /Star Library.*Laptop/ });
+  await star.click();
+  await expect.element(star).toHaveAttribute("aria-pressed", "true");
+  const link = nav.getByRole("link", { name: /Library.*Laptop.*Working/ });
+  await expect.element(link).toBeVisible();
+  expect(nav.element().querySelector(".lucide-star")).toBeNull();
+  await field.fill("");
+  await link.click();
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.search).toEqual({ env: laptop, project: projectId }),
+  );
+  await screen.getByRole("button", { name: "Star this checkout" }).click();
+  await expect.element(empty).toBeVisible();
+  await expect.element(nav.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
+});
+
+it("switches between Cockpit and standard T3, and groups starred copies", async () => {
   const { SidebarProvider } = await import("~/components/ui/sidebar");
   const { CockpitNavigation, CockpitProjects } = await import("./CockpitNavigation");
+  using cleanup = new DisposableStack();
+  withStars(fixture("live", true), cleanup);
   await using screen = await render(
     <SidebarProvider>
       <CockpitNavigation />
@@ -211,9 +263,6 @@ it("switches between Cockpit and standard T3, groups copies and keeps a live pro
     .element(screen.getByRole("link", { name: /Library.*Needs attention/ }))
     .toBeVisible();
   expect(screen.container.textContent).not.toMatch(/Studio|Laptop/);
-  await screen.getByRole("searchbox").fill("abc");
-  await expect.element(screen.getByText("No matching projects")).toBeVisible();
-  await screen.getByRole("searchbox").fill("");
   await screen.getByRole("link", { name: /Library/ }).click();
   await vi.waitFor(() => expect(screen.router!.state.location.search).toEqual(search));
   await mode.click();
@@ -434,7 +483,7 @@ it("removes stale requests and leaves unlinked workflow questions accessible", a
   );
 });
 
-it("keeps the global Inbox count above filtered projects and clears the checkout on click", async () => {
+it("keeps the global Inbox count above starred projects and clears the checkout on click", async () => {
   const { SidebarProvider } = await import("~/components/ui/sidebar");
   const { CockpitProjects } = await import("./CockpitNavigation");
   const sidebar = (inventory: Inventory) => (
@@ -454,7 +503,6 @@ it("keeps the global Inbox count above filtered projects and clears the checkout
   const inbox = screen.getByRole("link", { name: /Inbox\s*2/ });
   expect(screen.container.querySelector("nav a")).toBe(inbox.element());
   expect(inbox.element().getAttribute("aria-current")).toBeNull();
-  await screen.getByRole("searchbox").fill("unmatched");
   await expect.element(inbox).toBeVisible();
   await inbox.click();
   await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/cockpit"));
@@ -512,6 +560,7 @@ it("remembers sidebar sorting and moves projects by keyboard and pointer without
     </SidebarProvider>
   );
   using cleanup = new DisposableStack();
+  withStars(inventory, cleanup);
   cleanup.defer(() => localStorage.removeItem("t3cockpit:project-sort:v1"));
   await using screen = await render(sidebar, { router: "/cockpit" });
   const titles = () =>
@@ -523,6 +572,10 @@ it("remembers sidebar sorting and moves projects by keyboard and pointer without
   expect(titles()).toEqual(["Atlas", "Zebra"]);
   await choose("Name Z–A");
   await vi.waitFor(() => expect(titles()).toEqual(["Zebra", "Atlas"]));
+  await screen.getByRole("link", { name: /Zebra/ }).click();
+  await vi.waitFor(() => expect(screen.router!.state.location.search).toEqual(search));
+  screen.router!.history.back();
+  await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/cockpit"));
   await choose("Manual");
   const handle = screen.getByRole("button", { name: "Reorder Zebra" });
   await expect.element(handle).toBeVisible();
@@ -552,6 +605,4 @@ it("remembers sidebar sorting and moves projects by keyboard and pointer without
     expect(restored.container.querySelector("nav a[title]")?.getAttribute("title")).toBe("Zebra"),
   );
   expect(restored.router!.state.location.href).toBe("/cockpit");
-  await restored.getByRole("link", { name: /Zebra/ }).click();
-  await vi.waitFor(() => expect(restored.router!.state.location.search).toEqual(search));
 });

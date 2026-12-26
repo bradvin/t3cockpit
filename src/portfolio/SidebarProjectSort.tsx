@@ -42,7 +42,6 @@ export function SidebarProjectSort({
     az: gt`Name A–Z`,
     za: gt`Name Z–A`,
     recent: gt`Recent activity`,
-    starred: gt`Starred first`,
     manual: gt`Manual`,
   };
   return (

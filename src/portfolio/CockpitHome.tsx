@@ -6,10 +6,11 @@ import { Inbox } from "../work/Inbox";
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T, useGT } from "gt-react";
-import { InboxIcon, StarIcon } from "lucide-react";
+import { InboxIcon, SearchIcon, StarIcon } from "lucide-react";
 import { copyKey, toggle, useStars } from "./preferences";
 import { useState, type ReactNode } from "react";
 
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Badge } from "~/components/ui/badge";
 import { SidebarInset } from "~/components/ui/sidebar";
 import {
@@ -50,14 +51,32 @@ function Overview({
   inventory: Inventory;
   groups: readonly ProjectGroup[];
 }) {
-  const [stars] = useStars();
+  const [stars, setStars] = useStars();
+  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const shown =
-    filter === "stars"
-      ? groupProjects(inventory.projects, {}, true, (copy) => stars.includes(copyKey(copy))).groups
-      : filter === "attention"
-        ? groups.filter((group) => group.attention > 0)
-        : groups;
+  const term = query.trim().toLowerCase();
+  const starred = new Set(stars);
+  const matching = term
+    ? groups.flatMap((group) =>
+        group.title.toLowerCase().includes(term)
+          ? group.copies
+          : group.copies.filter((copy) =>
+              [copy.details.title, copy.machine.label, copy.details.workspaceRoot].some((value) =>
+                value.toLowerCase().includes(term),
+              ),
+            ),
+      )
+    : inventory.projects;
+  const results =
+    term || filter === "stars"
+      ? groupProjects(
+          matching,
+          {},
+          filter === "stars",
+          (copy) => filter === "stars" && starred.has(copyKey(copy)),
+        ).groups
+      : groups;
+  const shown = filter === "attention" ? results.filter((group) => group.attention > 0) : results;
   const { peers } = inventory;
   const titles = new Set<string>();
   const duplicates = new Set<string>();
@@ -111,6 +130,19 @@ function Overview({
         </Notice>
       )}
       {list && groups.length > 0 && (
+        <label className="mt-5 flex items-center gap-2 rounded-lg border bg-background px-3 text-muted-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring">
+          <SearchIcon aria-hidden className="size-4" />
+          <input
+            type="search"
+            aria-label={gt`Search projects`}
+            placeholder={gt`Search projects, machines or paths`}
+            className="h-10 min-w-0 flex-1 text-sm text-foreground outline-none"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      )}
+      {list && groups.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-1" role="group" aria-label={gt`Project filters`}>
           {(
             [
@@ -132,17 +164,40 @@ function Overview({
         </div>
       )}
       {list && groups.length > 0 && !shown.length && (
-        <Notice>
-          <T>No projects match this filter.</T>
-        </Notice>
+        <Notice>{term ? gt`No matching projects` : gt`No projects match this filter.`}</Notice>
       )}
       {list && shown.length > 0 && (
         <ul className="mt-5 divide-y border-y">
-          {shown.map((group) => (
-            <li key={group.key}>
-              <ProjectRow group={group} duplicate={duplicates.has(group.title)} />
-            </li>
-          ))}
+          {shown.map((group) => {
+            const copy = group.copies.find((item) => starred.has(copyKey(item))) ?? group.target;
+            const key = copyKey(copy);
+            const name = group.title + " · " + copy.machine.label;
+            const label = gt`Star ${{ project: name }}`;
+            return (
+              <li key={group.key} className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <ProjectRow group={group} duplicate={duplicates.has(group.title)} />
+                </div>
+                <SharedTooltipTrigger
+                  label={label}
+                  render={
+                    <button
+                      type="button"
+                      aria-label={label}
+                      aria-pressed={starred.has(key)}
+                      onClick={() => setStars((keys) => toggle(keys, key))}
+                      className="group flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    />
+                  }
+                >
+                  <StarIcon
+                    aria-hidden
+                    className="size-4 group-aria-pressed:fill-current group-aria-pressed:text-warning-foreground"
+                  />
+                </SharedTooltipTrigger>
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className="mt-5 space-y-2 text-xs leading-relaxed text-muted-foreground">

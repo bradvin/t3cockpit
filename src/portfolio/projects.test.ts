@@ -217,23 +217,21 @@ it("sorts sidebar groups across checkouts without changing the selected copy or 
   );
   const { groups } = groupProjects(projects, { env: local, project: projectId });
   const [archive, library] = groups;
-  const stars = new Set([library!.key]);
   const sorted = (mode: SidebarSortMode) =>
-    sortSidebarProjects(groups, mode, [library!.key, "missing"], stars);
+    sortSidebarProjects(groups, mode, [library!.key, "missing"]);
   expect(sorted("priority")).toEqual([archive, library]);
   expect(sorted("az")).toEqual([archive, library]);
-  for (const mode of ["za", "recent", "starred", "manual"] as const) {
+  for (const mode of ["za", "recent", "manual"] as const) {
     expect(sorted(mode)).toEqual([library, archive]);
     expect(sorted(mode)[0]?.target.ref).toEqual(a.ref);
   }
   expect(groups).toEqual([archive, library]);
 });
 
-it("keeps filtered and disconnected slots in manual order when new projects appear", () => {
+it("keeps unstarred and disconnected slots in manual order when new projects appear", () => {
   const saved = ["a", "filtered", "b", "offline", "c"];
-  const all = ["a", "filtered", "b", "c", "new"];
   const visible = ["a", "b", "c", "new"];
-  expect(reorderSidebarProjects(saved, all, visible, "new", "b")).toEqual([
+  expect(reorderSidebarProjects(saved, visible, "new", "b")).toEqual([
     "a",
     "filtered",
     "new",
@@ -241,7 +239,7 @@ it("keeps filtered and disconnected slots in manual order when new projects appe
     "b",
     "c",
   ]);
-  expect(reorderSidebarProjects(saved, all, visible, "a", "c")).toEqual([
+  expect(reorderSidebarProjects(saved, visible, "a", "c")).toEqual([
     "b",
     "filtered",
     "c",
@@ -249,5 +247,5 @@ it("keeps filtered and disconnected slots in manual order when new projects appe
     "a",
     "new",
   ]);
-  expect(reorderSidebarProjects(saved, all, visible, "a", "gone")).toEqual(saved);
+  expect(reorderSidebarProjects(saved, visible, "a", "gone")).toEqual(saved);
 });

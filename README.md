@@ -1,6 +1,6 @@
 # t3cockpit
 
-A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Choose **Inbox** above the project search to return to the inbox. Its count includes both items needing attention and unread replies across connected projects. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
+A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Choose **Inbox** at the top of the sidebar to return to the inbox. Its count includes both items needing attention and unread replies across connected projects. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
 
 ## Clear the inbox
 
@@ -14,9 +14,9 @@ Use the row link for attachments, existing T3 drafts, child requests, multiple p
 
 ## Browse projects
 
-Choose **Projects** to see the directory. Search the sidebar or filter the directory by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
+Only starred projects appear in the Cockpit sidebar. Choose **All projects** to search by name, machine or path and filter by **All**, **Needs attention** or **Starred**. Use the star beside a result to add or remove a checkout. For grouped projects, the star’s tooltip identifies the machine. Open the project to star a specific checkout. The Inbox still covers all connected projects. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
 
-Use the sort menu beside **Projects** in the sidebar. **Priority** puts projects needing attention first. Choose **Name A–Z**, **Name Z–A**, **Recent activity** (latest open thread update across all copies), or **Starred first**. Choose **Manual** to drag projects by their handles. With a handle focused, press Space, use the arrow keys, then press Space to drop or Escape to cancel. Reordering search results keeps hidden projects in place. Cockpit remembers the sort and manual order on this device. The project directory and T3’s standard sidebar keep their own order.
+Use the sort menu beside **Projects** in the sidebar. **Priority** puts projects needing attention first. Choose **Name A–Z**, **Name Z–A** or **Recent activity** (latest open thread update across starred copies). Choose **Manual** to drag projects by their handles. With a handle focused, press Space, use the arrow keys, then press Space to drop or Escape to cancel. Unstarred projects keep their manual position if starred again. Cockpit remembers the sort and manual order on this device. The project directory and T3’s standard sidebar keep their own order.
 
 Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project and expand **Environments** to switch checkouts. The current machine and path stay visible, along with any other machines that need attention. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
 
