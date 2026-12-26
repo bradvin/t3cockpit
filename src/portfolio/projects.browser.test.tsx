@@ -254,7 +254,7 @@ it("opens the full directory from an empty starred list and stars only the check
   const star = screen.getByRole("button", { name: /Star Library.*Laptop/ });
   await star.click();
   await expect.element(star).toHaveAttribute("aria-pressed", "true");
-  const link = nav.getByRole("link", { name: /Library.*Laptop.*Working/ });
+  const link = nav.getByRole("link", { name: /Library.*Needs attention/ });
   await expect.element(link).toBeVisible();
   expect(nav.element().querySelector(".lucide-star")).toBeNull();
   await field.fill("");
@@ -265,6 +265,46 @@ it("opens the full directory from an empty starred list and stars only the check
   await screen.getByRole("button", { name: "Star this checkout" }).click();
   await expect.element(empty).toBeVisible();
   await expect.element(nav.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
+});
+
+it("refreshes a starred sidebar row when an unstarred environment changes", async () => {
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const { CockpitProjects } = await import("./CockpitNavigation");
+  const inventory = fixture("live", true);
+  const [local, remote] = inventory.projects;
+  using cleanup = new DisposableStack();
+  withStars({ ...inventory, projects: [local!] }, cleanup);
+  const view = (state: Machine["state"], questions: number) => {
+    const projects = indexProjects(
+      [local!, { ...remote!, machine: { ...remote!.machine, state } }],
+      [
+        { ...local!.threads[0]!, project: local!.ref },
+        ...Array.from({ length: questions }, (_, i) => ({
+          ...remote!.threads[0]!,
+          ref: scopeThreadRef(studio, ThreadId.make("question-" + i)),
+          project: remote!.ref,
+        })),
+      ],
+    );
+    return (
+      <SidebarProvider>
+        <CockpitProjects inventory={{ ...inventory, projects }} />
+      </SidebarProvider>
+    );
+  };
+  await using screen = await render(view("live", 0), { router: "/cockpit" });
+  const row = screen.getByRole("link", { name: /Library/ });
+  await expect.element(row).toHaveTextContent("Working");
+  await screen.rerender(view("live", 2));
+  await expect.element(row).toHaveTextContent("Needs attention 2");
+  await screen.rerender(view("offline", 2));
+  await expect.element(row).toHaveTextContent("Working");
+  await screen.rerender(view("live", 1));
+  await expect.element(row).toHaveTextContent("Needs attention");
+  await row.click();
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.search).toEqual({ env: laptop, project: projectId }),
+  );
 });
 
 it("switches between Cockpit and standard T3, and groups starred copies", async () => {

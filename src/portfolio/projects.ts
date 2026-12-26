@@ -223,6 +223,20 @@ export function groupProjects(
   return { groups, hiddenAttention };
 }
 
+export function sidebarProjectGroups(
+  projects: readonly Project[],
+  search: CockpitSearch,
+  isStarred: (project: Project) => boolean,
+) {
+  // Stars control which shortcuts appear and where they open. All copies contribute activity.
+  const selectedStar = projects.some((copy) => matches(copy, search) && isStarred(copy));
+  const { groups } = groupProjects(projects, selectedStar ? search : {}, false, isStarred);
+  return {
+    total: groups.length,
+    starred: groups.filter((group) => group.copies.some(isStarred)),
+  };
+}
+
 export function projectView({ projects, machines, ready }: Inventory, search: CockpitSearch) {
   const { groups } = groupProjects(projects, search);
   if (search.list || (search.env === undefined && search.project === undefined)) {

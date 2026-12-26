@@ -8,6 +8,7 @@ import {
   groupProjects,
   indexProjects,
   projectView,
+  sidebarProjectGroups,
   type Conversation,
   type ProjectSource,
 } from "./projects";
@@ -115,6 +116,17 @@ it("keeps per-copy Cockpit stars separate and accounts for hidden decisions", ()
     [a, b, c],
     [thread(a, "working"), thread(b, "input"), thread(c, "approval")],
   );
+  const sidebar = sidebarProjectGroups(projects, { env: remote, project: projectId }, (copy) =>
+    Boolean(copy.facts?.starred),
+  );
+  expect(sidebar.total).toBe(2);
+  expect(sidebar.starred).toHaveLength(1);
+  expect(sidebar.starred[0]).toMatchObject({
+    state: "attention",
+    attention: 1,
+    threadCount: 2,
+    target: { ref: a.ref },
+  });
   const menu = groupProjects(projects, {}, true);
   expect(menu.hiddenAttention).toBe(2);
   expect(menu.groups).toHaveLength(1);
@@ -215,7 +227,11 @@ it("sorts sidebar groups across checkouts without changing the selected copy or 
       thread(c, "input"),
     ],
   );
-  const { groups } = groupProjects(projects, { env: local, project: projectId });
+  const { starred: groups } = sidebarProjectGroups(
+    projects,
+    {},
+    (project) => project.ref.environmentId !== remote,
+  );
   const [archive, library] = groups;
   const sorted = (mode: SidebarSortMode) =>
     sortSidebarProjects(groups, mode, [library!.key, "missing"]);

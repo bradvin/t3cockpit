@@ -12,8 +12,7 @@ import { cn } from "~/lib/utils";
 import { useCockpit } from "../native/useCockpit";
 import {
   cockpitSearch,
-  groupProjects,
-  projectGroupKey,
+  sidebarProjectGroups,
   type Inventory,
   type Project,
   type ProjectGroup,
@@ -113,6 +112,12 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
     onCockpit ? loc.search : active ? { env: active.environmentId, project: active.projectId } : {},
   );
   const drafts = useInboxDrafts(inventory);
+  const [stars] = useStars();
+  const [sort, setSort] = useSidebarSort();
+  const starredCopies = new Set(stars);
+  const { total, starred } = sidebarProjectGroups(inventory.projects, search, (copy) =>
+    starredCopies.has(copyKey(copy)),
+  );
   const pages = [
     {
       label: gt`Inbox`,
@@ -126,21 +131,17 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
       Icon: FolderIcon,
       search: { list: true },
       selected: onCockpit && search.list,
-      count: inventory.ready ? new Set(inventory.projects.map(projectGroupKey)).size : null,
+      count: inventory.ready ? total : null,
     },
   ] as const;
-  const [stars] = useStars();
-  const [sort, setSort] = useSidebarSort();
-  const starredCopies = new Set(stars);
-  const { groups } = groupProjects(
-    inventory.projects.filter((copy) => starredCopies.has(copyKey(copy))),
-    search,
-  );
-  const visible = sortSidebarProjects(groups, sort.mode, sort.order);
+  const visible = sortSidebarProjects(starred, sort.mode, sort.order);
   const projectLink = (group: ProjectGroup) => {
     const { ref } = group.target;
     const selected =
-      !search.list && search.env === ref.environmentId && search.project === ref.projectId;
+      !search.list &&
+      group.copies.some(
+        ({ ref }) => search.env === ref.environmentId && search.project === ref.projectId,
+      );
     return (
       <Link
         key={group.key}
