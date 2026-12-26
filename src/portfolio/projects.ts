@@ -36,7 +36,7 @@ export type Machine = {
 export type Conversation = {
   ref: ScopedThreadRef;
   unread?: boolean;
-  directQuestion?: string | undefined;
+  directQuestion?: { id: string; worktree: string | null } | undefined;
   preview?: string | undefined;
   briefSource?: { worktree: string | null; latest: RunId | null } | undefined;
   title: string;

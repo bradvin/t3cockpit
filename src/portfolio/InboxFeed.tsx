@@ -1,3 +1,4 @@
+import { copyKey } from "./preferences";
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -277,7 +278,11 @@ export function InboxFeed({ inventory }: { inventory: Inventory }) {
                   <InboxRow
                     key={
                       "thread" in item.target
-                        ? JSON.stringify([item.key, item.target.thread.directQuestion])
+                        ? JSON.stringify([
+                            item.key,
+                            copyKey(item.target.project),
+                            item.target.thread.directQuestion,
+                          ])
                         : item.key
                     }
                     item={item}

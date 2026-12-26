@@ -1,4 +1,8 @@
 import {
+  threadAwaitsAdoption,
+  threadHandoffClosesComposer,
+} from "@t3tools/client-runtime/state/peerLinks";
+import {
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
@@ -88,8 +92,10 @@ export function conversations(
         ref,
         directQuestion:
           thread.source.pendingRuntimeRequest?.kind === "user_input" &&
-          !thread.source.pendingRuntimeRequest.userOnly
-            ? thread.source.pendingRuntimeRequest.id
+          !thread.source.pendingRuntimeRequest.userOnly &&
+          !threadHandoffClosesComposer(thread.handoff) &&
+          !threadAwaitsAdoption(thread.source)
+            ? { id: thread.source.pendingRuntimeRequest.id, worktree: thread.worktreePath }
             : undefined,
         unread: hasUnseenCompletion(visited),
         preview: last?.role === "assistant" ? last.text.slice(0, 240) : undefined,

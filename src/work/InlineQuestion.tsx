@@ -1,3 +1,7 @@
+import {
+  threadAwaitsAdoption,
+  threadHandoffClosesComposer,
+} from "@t3tools/client-runtime/state/peerLinks";
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
 import {
@@ -67,7 +71,10 @@ export function currentQuestion(
     requests.length !== 1 ||
     !request ||
     request.kind !== "user_input" ||
-    request.id !== thread.directQuestion ||
+    request.id !== thread.directQuestion?.id ||
+    data.thread.worktreePath !== thread.directQuestion.worktree ||
+    threadHandoffClosesComposer(data.thread.handoff) ||
+    threadAwaitsAdoption(data.thread) ||
     request.responseCapability.type === "not_resumable"
   )
     return null;
@@ -237,6 +244,9 @@ export function InlineQuestion({ project, thread }: { project: Project; thread: 
       shell.source.pendingRuntimeRequest?.id !== input.requestId ||
       shell.source.pendingRuntimeRequest.userOnly ||
       shell.hasPendingApprovals ||
+      shell.worktreePath !== thread.directQuestion?.worktree ||
+      threadHandoffClosesComposer(shell.handoff) ||
+      threadAwaitsAdoption(shell.source) ||
       shell.projectId !== project.ref.projectId ||
       shell.archivedAt ||
       shell.deletedAt ||

@@ -23,7 +23,7 @@ const thread = {
   project: ref,
   title: "Choose the audience for the introduction",
   status: "input" as const,
-  directQuestion: "ask",
+  directQuestion: { id: "ask", worktree: null },
   branch: "main",
   updatedAt: "2026-12-26T12:00:00Z",
 };
@@ -109,7 +109,18 @@ const question = currentQuestion(live, project, thread)!;
 
 it("rejects missing, stale, ambiguous, non-resumable or out-of-scope requests", () => {
   expect(question.requestId).toBe(requestId);
-  expect(currentQuestion(live, project, { ...thread, directQuestion: "different" })).toBeNull();
+  expect(
+    currentQuestion(live, project, {
+      ...thread,
+      directQuestion: { id: "ask", worktree: "/different" },
+    }),
+  ).toBeNull();
+  expect(
+    currentQuestion(live, project, {
+      ...thread,
+      directQuestion: { id: "different", worktree: null },
+    }),
+  ).toBeNull();
   expect(currentQuestion({ ...live, status: "cached" }, project, thread)).toBeNull();
   expect(
     currentQuestion(
@@ -204,16 +215,16 @@ it("previews a live request in the inbox and keeps an unsent answer through coll
     projects: [project],
     machines: new Map([[env, project.machine]]),
   };
-  function Fixture() {
+  function Fixture({ current }: { current: typeof project }) {
     useAtomMount(atom);
-    return <InboxFeed inventory={inventory} />;
+    return <InboxFeed inventory={{ ...inventory, projects: [current] }} />;
   }
-  await using screen = await render(
+  const panel = (current: typeof project) => (
     <RegistryProvider initialValues={[[atom, AsyncResult.success(live), { skipInitialRun: true }]]}>
-      <Fixture />
-    </RegistryProvider>,
-    { router: "/cockpit" },
+      <Fixture current={current} />
+    </RegistryProvider>
   );
+  await using screen = await render(panel(project), { router: "/cockpit" });
   await expect
     .element(screen.getByText("Who should the introduction be written for?"))
     .toBeVisible();
@@ -223,4 +234,12 @@ it("previews a live request in the inbox and keeps an unsent answer through coll
   await screen.getByRole("button", { name: "Answer" }).click();
   await expect.element(screen.getByRole("radio", { name: /Operators/ })).toBeChecked();
   expect(screen.router!.state.location.pathname).toBe("/cockpit");
+  await screen.rerender(
+    panel({ ...project, details: { ...project.details, workspaceRoot: "/different" } }),
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Answer" }))
+    .toHaveAttribute("aria-expanded", "false");
+  await screen.getByRole("button", { name: "Answer" }).click();
+  await expect.element(screen.getByRole("radio", { name: /Operators/ })).not.toBeChecked();
 });
