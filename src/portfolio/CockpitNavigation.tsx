@@ -212,10 +212,8 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
         visible.map(projectLink)
       )}
       {!visible.length && (
-        <p className="px-2 py-3 text-sm leading-relaxed text-muted-foreground">
-          {inventory.ready
-            ? gt`No starred projects. Star a project to keep it here.`
-            : gt`Loading projects…`}
+        <p className="px-2 py-1 text-xs text-muted-foreground">
+          {inventory.ready ? gt`No starred projects.` : gt`Loading projects…`}
         </p>
       )}
       {(inventory.ready || visible.length > 0) && (
