@@ -218,8 +218,10 @@ it("opens All projects from an empty sidebar and stars only the checkout found b
     { router: "/cockpit" },
   );
   const nav = screen.getByRole("navigation", { name: "Cockpit projects" });
-  const empty = nav.getByText(/No starred projects/);
+  const empty = nav.getByText("Starred projects are listed here", { exact: true });
   await expect.element(empty).toBeVisible();
+  await expect.element(nav.getByRole("separator")).toBeVisible();
+  expect(nav.element().textContent).not.toMatch(/(?:Starred|Projects)\s*0/);
   expect(nav.element().querySelector("input")).toBeNull();
   await expect.element(nav.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
   await nav.getByRole("link", { name: "All projects" }).click();

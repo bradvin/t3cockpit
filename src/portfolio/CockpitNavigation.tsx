@@ -173,10 +173,11 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
           {inboxCount ?? "…"}
         </span>
       </Link>
-      <div className="mb-1 flex items-center gap-1.5 pr-1 pl-2 text-xs font-medium text-muted-foreground">
-        <T>Projects</T>
-        <span className="tabular-nums">{visible.length}</span>
-        {visible.length > 0 && (
+      <hr className="m-2 border-sidebar-border" />
+      {visible.length > 0 && (
+        <div className="mb-1 flex items-center gap-1.5 pr-1 pl-2 text-xs font-medium text-muted-foreground">
+          <T>Projects</T>
+          <span className="tabular-nums">{visible.length}</span>
           <SidebarProjectSort
             mode={sort.mode}
             onChange={(mode) =>
@@ -189,8 +190,8 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
               })
             }
           />
-        )}
-      </div>
+        </div>
+      )}
       {sort.mode === "manual" ? (
         <ManualProjectList
           groups={visible}
@@ -213,7 +214,7 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
       )}
       {!visible.length && (
         <p className="px-2 py-1 text-xs text-muted-foreground">
-          {inventory.ready ? gt`No starred projects.` : gt`Loading projects…`}
+          {inventory.ready ? gt`Starred projects are listed here` : gt`Loading projects…`}
         </p>
       )}
       {(inventory.ready || visible.length > 0) && (
