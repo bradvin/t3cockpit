@@ -88,6 +88,7 @@ it("does not open stale cached threads or substitute another environment while r
   await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
   await screen.rerender(view("offline"));
   await expect.element(screen.getByText(/Studio is offline/)).toBeVisible();
+  await screen.getByText(/Environments \(/).click();
   await expect.element(screen.getByRole("link", { name: /Laptop.*library/ })).toBeVisible();
   expect(screen.container.textContent).not.toContain("Laptop only");
   expect(screen.container.textContent).not.toContain("Waiting on Studio");
@@ -111,6 +112,7 @@ it("shows one repository row and selects the urgent checkout until another is ex
   await group.click();
   await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
   expect(router.state.location.search).toEqual(search);
+  await screen.getByText(/Environments \(/).click();
   await expect
     .element(screen.getByRole("link", { name: /Studio.*Read only.*projects\/library/ }))
     .toHaveAttribute("aria-current", "page");
@@ -158,6 +160,8 @@ it("distinguishes identical machine labels and checkout paths by their scoped ID
     details: { ...copy.details, workspaceRoot: "/work/library" },
   }));
   await using screen = await render(<CockpitHome inventory={inventory} search={search} />);
+  expect(screen.container.querySelector("summary")?.textContent).toContain("studio:shared");
+  await screen.getByText(/Environments \(/).click();
   await expect
     .element(screen.getByRole("link", { name: /Build server.*studio:shared/ }))
     .toBeVisible();
@@ -326,8 +330,11 @@ it("opens the starred checkout even when an unstarred sibling has a pending ques
     router: "/cockpit?list=true",
   });
   await screen.getByRole("link", { name: /Library.*Needs attention/ }).click();
+  await screen.getByText(/Environments \(/).click();
   await screen.getByRole("link", { name: /Laptop.*library/ }).click();
   await screen.getByRole("button", { name: "Star this checkout" }).click();
+  await expect.element(screen.getByText("Needs attention · Studio")).toBeVisible();
+  await screen.getByText(/Environments \(/).click();
   await screen.getByRole("link", { name: /Studio.*library/ }).click();
   await screen.getByRole("link", { name: "Cockpit" }).click();
   await screen.getByRole("button", { name: "Starred" }).click();

@@ -19,13 +19,16 @@ import {
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { BriefPanel } from "../brief/BriefPanel";
+import { AllSchedules, ThreadSchedules } from "../brief/ThreadSchedules";
+import { BriefPanel, useProjectBrief } from "../brief/BriefPanel";
 import {
   groupProjects,
   projectView,
   type CockpitSearch,
   type Inventory,
   type ProjectGroup,
+  type Project,
+  type Conversation,
 } from "./projects";
 import { Checkouts, ProjectRow, ThreadRow } from "./ProjectRows";
 
@@ -172,6 +175,64 @@ function Overview({
   );
 }
 
+function ProjectBody({
+  project,
+  threads,
+  inventory,
+}: {
+  project: Project;
+  threads: readonly Conversation[];
+  inventory: Inventory;
+}) {
+  const gt = useGT();
+  const selection = useProjectBrief(project, threads);
+  return (
+    <div className="mt-5 grid items-start gap-7 border-t pt-5 @min-[900px]:grid-cols-[minmax(0,1fr)_19rem] @min-[900px]:gap-10">
+      <div className="min-w-0 space-y-7">
+        <BriefPanel selection={selection} />
+        <section>
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <T>Open threads</T>
+            <span className="text-xs font-normal text-muted-foreground">{threads.length}</span>
+          </h2>
+          {threads.length === 0 ? (
+            <Notice>
+              <T>No open threads in this project.</T>
+            </Notice>
+          ) : (
+            <ul className="mt-2 divide-y border-y">
+              {threads.map((thread) => (
+                <li key={scopedThreadKey(thread.ref)}>
+                  <ThreadRow thread={thread} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+      <aside
+        aria-label={gt`Project activity`}
+        className="min-w-0 divide-y text-sm @min-[900px]:border-l @min-[900px]:pl-6"
+      >
+        <h2 className="flex min-h-10 items-center pb-2 font-semibold">
+          <T>Project activity</T>
+        </h2>
+        <Tracked project={project} />
+        {selection.source && selection.brief ? (
+          <ThreadSchedules
+            key={selection.source.ref.threadId}
+            project={project.ref}
+            threadId={selection.source.ref.threadId}
+          />
+        ) : (
+          <AllSchedules project={project.ref} />
+        )}
+        <Inbox inventory={inventory} project={project} />
+      </aside>
+    </div>
+  );
+}
+
 export function CockpitHome({
   inventory,
   search,
@@ -213,9 +274,15 @@ export function CockpitHome({
       </WorkspacePageHeader>
       <div
         key={JSON.stringify(search)}
-        className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
+        className="@container scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
+        <div
+          className={
+            view.kind === "project"
+              ? "max-w-[74rem] px-4 py-5 @min-[600px]:px-7 @min-[600px]:py-7"
+              : "mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10"
+          }
+        >
           {view.kind === "overview" && (
             <Overview list={!!search.list} inventory={inventory} groups={view.groups} />
           )}
@@ -234,19 +301,22 @@ export function CockpitHome({
           )}
           {view.kind === "project" && (
             <>
-              <div className="flex items-center gap-2">
-                <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight">
-                  {view.group.title}
-                </h1>
-                <button
-                  type="button"
-                  aria-label={gt`Star this checkout`}
-                  aria-pressed={stars.includes(copyKey(view.project))}
-                  onClick={() => setStars((keys) => toggle(keys, copyKey(view.project)))}
-                  className="group rounded-md p-2 hover:bg-accent"
-                >
-                  <StarIcon className="size-4 group-aria-pressed:fill-current group-aria-pressed:text-warning-foreground" />
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight">
+                    {view.group.title}
+                  </h1>
+                  <button
+                    type="button"
+                    aria-label={gt`Star this checkout`}
+                    aria-pressed={stars.includes(copyKey(view.project))}
+                    onClick={() => setStars((keys) => toggle(keys, copyKey(view.project)))}
+                    className="group rounded-md p-2 hover:bg-accent"
+                  >
+                    <StarIcon className="size-4 group-aria-pressed:fill-current group-aria-pressed:text-warning-foreground" />
+                  </button>
+                </div>
+                {view.project.machine.state === "live" && <ProjectTools project={view.project} />}
               </div>
               <Checkouts group={view.group} />
               {view.project.machine.state === "loading" ? (
@@ -256,34 +326,12 @@ export function CockpitHome({
               ) : view.project.machine.state === "offline" ? (
                 <Notice>{gt`${{ machine: view.project.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
               ) : (
-                <>
-                  <ProjectTools project={view.project} />
-                  <Tracked key={copyKey(view.project)} project={view.project} />
-                  {view.project.machine.canReadBriefs && (
-                    <BriefPanel
-                      key={view.project.details.workspaceRoot}
-                      checkout={view.project}
-                      threads={view.threads}
-                    />
-                  )}
-                  <Inbox inventory={inventory} project={view.project} />
-                  <h2 className="mt-8 text-sm font-medium">
-                    <T>Open threads</T>
-                  </h2>
-                  {view.threads.length === 0 ? (
-                    <Notice>
-                      <T>No open threads in this project.</T>
-                    </Notice>
-                  ) : (
-                    <ul className="mt-2 divide-y border-y">
-                      {view.threads.map((thread) => (
-                        <li key={scopedThreadKey(thread.ref)}>
-                          <ThreadRow thread={thread} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
+                <ProjectBody
+                  key={copyKey(view.project)}
+                  project={view.project}
+                  threads={view.threads}
+                  inventory={inventory}
+                />
               )}
             </>
           )}

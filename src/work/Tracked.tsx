@@ -1,6 +1,6 @@
 import { randomUUID } from "~/lib/utils";
 import { FeatureCommand } from "./FeatureCommand";
-import { ChevronRightIcon } from "lucide-react";
+import { ListChecksIcon, ChevronRightIcon } from "lucide-react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
@@ -17,16 +17,21 @@ export function Tracked({ project }: { project: Project }) {
   const [value, setValue] = useState("");
   const open = items.filter((i) => !i.done);
   return (
-    <details className="group mt-4 rounded-lg border px-3 py-2 text-sm">
-      <summary className="flex list-none items-center gap-2 cursor-pointer font-medium max-sm:min-h-9 [&::-webkit-details-marker]:hidden">
-        <ChevronRightIcon aria-hidden className="size-4 group-open:rotate-90" />
-        {gt`Tracked work (${{ count: open.length }})`}
+    <details className="group text-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        <ListChecksIcon aria-hidden className="size-4 text-muted-foreground" />
+        <T>Tracked work</T>
+        <span className="ml-auto text-xs text-muted-foreground">{open.length}</span>
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 text-muted-foreground group-open:rotate-90"
+        />
       </summary>
       <p className="my-2 text-xs text-muted-foreground">
         <T>Stored on this device. Tracking starts no thread. Keep secrets out of briefs.</T>
       </p>
       <form
-        className="flex items-start gap-2"
+        className="mb-3 flex items-start gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           const brief = value.trim();

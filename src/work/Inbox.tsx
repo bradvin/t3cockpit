@@ -52,10 +52,8 @@ export function RunLinks({
   const visible = project ? rows : rows.filter((r) => weight(r) < 2);
   return (
     <>
-      {visible.length === 0 && (
-        <p className="py-1 text-xs text-muted-foreground">
-          {project ? gt`No recent runs linked to this checkout.` : gt`No decisions in recent runs.`}
-        </p>
+      {visible.length === 0 && !project && (
+        <p className="py-1 text-xs text-muted-foreground">{gt`No decisions in recent runs.`}</p>
       )}
       {visible.slice(0, 5).map((run) => {
         const question = open.get(run.runId)?.[0];
@@ -64,7 +62,7 @@ export function RunLinks({
             key={run.runId}
             to="/workflows"
             search={{ env: environmentId, run: run.runId }}
-            className="flex items-center gap-2 rounded-md py-2 text-sm hover:bg-accent"
+            className="flex min-h-11 items-center gap-2 rounded-md py-2 text-sm text-foreground hover:bg-accent"
           >
             <span className="min-w-0 flex-1 truncate">
               {question ? readWorkflowQuestion(question).title : run.title || run.workflow}
@@ -105,16 +103,22 @@ function EnvironmentRuns({
     useMessages(),
   );
   return (
-    <section className="mt-4 rounded-lg border px-3 py-2">
+    <section className="text-xs text-muted-foreground">
       <Link
         to="/workflows"
         search={{ env: environmentId, ...(!project ? { view: "queue" as const } : {}) }}
-        className="flex items-center gap-2 text-sm font-medium hover:underline"
+        className="flex min-h-11 items-center gap-2 text-sm text-foreground hover:underline"
       >
-        <WorkflowIcon className="size-4" />
+        <WorkflowIcon className="size-4 text-muted-foreground" />
         {project ? <T>Workflow history</T> : <T>Workflow inbox</T>}
-        <span className="ml-auto truncate text-xs text-muted-foreground">{label}</span>
-        <ArrowUpRightIcon className="size-3.5" />
+        <span className="ml-auto truncate text-xs text-muted-foreground">
+          {project
+            ? query.data && !query.error
+              ? query.data.runs.filter((run) => aboutProject(run, project)).length
+              : null
+            : label}
+        </span>
+        <ArrowUpRightIcon className="size-4 text-muted-foreground" />
       </Link>
       {query.error ? (
         <p role="status">

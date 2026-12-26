@@ -1,3 +1,15 @@
+import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
+import { ChevronDownIcon, CircleDotIcon } from "lucide-react";
+import {
+  Menu,
+  MenuTrigger,
+  MenuPopup,
+  MenuSeparator,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+} from "~/components/ui/menu";
+import { Button } from "~/components/ui/button";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
@@ -97,50 +109,76 @@ export function PMActions({ project, source }: { project: Project; source: Conve
   const navigate = useNavigate();
   const [error, setError] = useState(false);
   if (!project.machine.canOperate) return null;
+  const groups = [
+    [gt`Status`, ["next", "blocked", "check"]],
+    [gt`Review`, ["issues", "review"]],
+    [gt`Project files`, ["files", "overview", "goals", "rules"]],
+  ] as const;
   return (
-    <div className="mt-3">
-      <p className="mb-2 text-xs text-muted-foreground">
-        <T>Open a draft in T3 to review and send.</T>
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        {Object.entries(prompts).map(([id, prompt]) => (
-          <button
-            key={id}
-            className={actionClass}
-            type="button"
-            onClick={() => {
-              if (!offerPrompt(source, project, prompt + " " + evidence)) {
-                setError(true);
-                return;
-              }
-              void navigate({
-                to: "/$environmentId/$threadId",
-                params: buildThreadRouteParams(source.ref),
-              }).catch(() => setError(true));
-            }}
-          >
-            {labels[id as keyof typeof labels]}
-          </button>
-        ))}
-      </div>
+    <>
+      <Menu>
+        <MenuTrigger render={<Button variant="outline" className="max-sm:min-h-11" />}>
+          <T>Ask PM</T>
+          <ChevronDownIcon aria-hidden />
+        </MenuTrigger>
+        <MenuPopup align="end" className="w-64">
+          <p className="px-2 py-2 text-xs text-muted-foreground">
+            <T>Opens a draft in T3. Nothing is sent.</T>
+          </p>
+          {groups.map(([heading, ids]) => (
+            <MenuGroup key={ids[0]}>
+              <MenuSeparator />
+              <MenuGroupLabel>{heading}</MenuGroupLabel>
+              {ids.map((id) => (
+                <MenuItem
+                  key={id}
+                  className="max-sm:min-h-11"
+                  onClick={() => {
+                    if (!offerPrompt(source, project, prompts[id] + " " + evidence)) {
+                      setError(true);
+                      return;
+                    }
+                    void navigate({
+                      to: "/$environmentId/$threadId",
+                      params: buildThreadRouteParams(source.ref),
+                    }).catch(() => setError(true));
+                  }}
+                >
+                  {labels[id]}
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          ))}
+        </MenuPopup>
+      </Menu>
       {error && (
-        <p role="status" className="mt-2 text-xs">
+        <p role="status" className="basis-full text-xs">
           <T>Open the conversation to check your draft and checkout. Nothing was sent.</T>
         </p>
       )}
-    </div>
+    </>
   );
 }
 
-export function DraftButton({ project, brief }: { project: Project; brief?: string }) {
+export function DraftButton({
+  project,
+  brief,
+  primary = false,
+}: {
+  project: Project;
+  brief?: string;
+  primary?: boolean;
+}) {
   const create = useNewThreadHandler();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!project.machine.canOperate) return null;
   return (
     <>
-      <button
-        className={actionClass}
+      <Button
+        variant={primary ? "default" : "outline"}
+        size={primary ? "default" : "compact"}
+        className="max-sm:min-h-11"
         disabled={busy}
         type="button"
         onClick={async () => {
@@ -163,7 +201,7 @@ export function DraftButton({ project, brief }: { project: Project; brief?: stri
         }}
       >
         {brief ? <T>Draft thread</T> : <T>Draft new PM</T>}
-      </button>
+      </Button>
       {failed && (
         <span role="status">
           <T>Could not open the draft. Verify the checkout in T3.</T>
@@ -176,10 +214,9 @@ export function DraftButton({ project, brief }: { project: Project; brief?: stri
 export function ProjectTools({ project }: { project: Project }) {
   const { environmentId, projectId } = project.ref;
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      <DraftButton project={project} />
+    <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
       <Link
-        className={actionClass}
+        className="inline-flex items-center gap-1.5 py-2 hover:text-foreground max-sm:min-h-11"
         to="/issues"
         search={{
           who: "all",
@@ -188,17 +225,16 @@ export function ProjectTools({ project }: { project: Project }) {
           selectedProjectId: projectId,
         }}
       >
+        <CircleDotIcon aria-hidden className="size-4" />
         <T>Issues</T>
       </Link>
       <Link
-        className={actionClass}
+        className="inline-flex items-center gap-1.5 py-2 hover:text-foreground max-sm:min-h-11"
         to="/pull-requests"
         search={{ state: "open", involvement: "all", environmentId, projectId }}
       >
+        <PullRequestGlyph.pullRequest aria-hidden className="size-4" />
         <T>Pull requests</T>
-      </Link>
-      <Link className={actionClass} to="/settings/scheduled-tasks" search={{ environmentId }}>
-        <T>Schedules</T>
       </Link>
     </div>
   );

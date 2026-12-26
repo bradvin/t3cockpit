@@ -1,3 +1,4 @@
+import { page } from "vite-plus/test/browser";
 import { RegistryProvider, useAtomMount } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -84,7 +85,12 @@ function Fixture({ available, root }: { available: boolean; root: string }) {
   // Keep the zero-TTL fixture alive between rendering and selecting a thread.
   useAtomMount(detail);
   useAtomMount(schedules);
-  const machine = { label: "Laptop", state: "live" as const, canReadBriefs: true };
+  const machine = {
+    label: "Laptop",
+    state: "live" as const,
+    canReadBriefs: true,
+    canOperate: true,
+  };
   const details = {
     environmentId: project.environmentId,
     workspaceRoot: root,
@@ -159,6 +165,9 @@ it("shows only native tasks for the selected thread and hands off to the exact T
   expect(screen.container.textContent).not.toContain(task.title);
   await screen.getByRole("combobox").selectOptions(thread.id);
   const schedulesView = screen.getByRole("region", { name: "T3 schedules" });
+  await expect.element(schedulesView.getByText("1 failed")).toBeVisible();
+  expect(schedulesView.element().querySelector("details")?.open).toBe(false);
+  await schedulesView.getByText("Schedules", { exact: true }).click();
   await expect.element(schedulesView.getByText(/Last dispatch failed/)).toBeVisible();
   await expect.element(schedulesView.getByText("Disabled")).toBeVisible();
   expect(screen.container.textContent).not.toMatch(
@@ -195,9 +204,9 @@ it("never substitutes tasks from another machine, or treats a failed schedule re
         <ThreadSchedules project={other} threadId={thread.id} />
       </RegistryProvider>,
     );
-    await expect
-      .element(screen.getByText(key === "empty" ? /No T3 tasks listed/ : /Could not verify/))
-      .toBeVisible();
+    if (key === "empty")
+      expect(screen.container.querySelector("summary")?.textContent).toContain("0");
+    else await expect.element(screen.getByText(/Could not verify/)).toBeVisible();
     expect(screen.container.textContent).not.toMatch(/Daily review|Private failure/);
   }
 });
@@ -211,7 +220,7 @@ it("only opens a selected brief, labels older lines, retires superseded risks an
   await expect.element(screen.getByText("Earlier reply")).toBeVisible();
   await expect.element(screen.getByText("Turn 1")).toBeVisible();
   await expect.element(screen.getByText("Turn 2")).toBeVisible();
-  await expect.element(screen.getByText("No recent update")).toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/No recent update|Watch/);
   expect(screen.container.textContent).not.toContain("Old risk");
   expect(screen.container.querySelectorAll("time[datetime]")).toHaveLength(2);
   await screen.getByRole("link", { name: "Open conversation" }).click();
@@ -300,11 +309,35 @@ it("keeps a PM shortcut on one checkout and never selects a replacement implicit
   await using screen = await render(panel());
   await screen.getByRole("combobox").selectOptions(thread.id);
   await screen.getByRole("button", { name: "Use as my PM" }).click();
-  await expect.element(screen.getByRole("button", { name: "Forget PM" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "PM settings" })).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Forget PM");
   await screen.rerender(panel("live", true, "/second"));
   expect(screen.container.textContent).not.toContain("Forget PM");
   await screen.rerender(panel());
   await expect.element(screen.getByText("Test payments")).toBeVisible();
-  await screen.getByRole("button", { name: "Forget PM" }).click();
+  await screen.getByRole("button", { name: "PM settings" }).click();
+  await expect.element(page.getByRole("button", { name: "Draft new PM" })).toBeVisible();
+  await page.getByRole("button", { name: "Forget PM" }).click();
   expect(screen.container.textContent).not.toContain("Test payments");
+});
+
+it("keeps all nine drafts behind Ask PM and reaches the last action on a short screen", async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(390, 640);
+  try {
+    await using screen = await render(panel());
+    await screen.getByRole("combobox").selectOptions(thread.id);
+    expect(screen.container.textContent).not.toContain("Ask PM");
+    await screen.getByRole("button", { name: "Use as my PM" }).click();
+    expect(screen.container.textContent).not.toContain("Update rules");
+    await screen.getByRole("button", { name: "Ask PM" }).click();
+    await expect.element(page.getByText("Opens a draft in T3. Nothing is sent.")).toBeVisible();
+    expect(page.getByRole("menuitem").elements()).toHaveLength(9);
+    await page.getByRole("menuitem", { name: "Update rules" }).click();
+    await expect.element(screen.getByText(/Nothing was sent/)).toBeVisible();
+    await screen.getByRole("button", { name: "PM settings" }).click();
+    await page.getByRole("button", { name: "Forget PM" }).click();
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
 });

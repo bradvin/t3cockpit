@@ -16,16 +16,18 @@ Use the row link for attachments, existing T3 drafts, child requests, multiple p
 
 Choose **Projects** to see the directory. Search the sidebar or filter the directory by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
 
-Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project to see every checkout and path. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
+Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project and expand **Environments** to switch checkouts. The current machine and path stay visible, along with any other machines that need attention. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
+
+**Open threads** lists questions and approvals first. **Project activity** sits beside the threads on wide screens and below them on smaller screens. Expand **Tracked work** or **Schedules** for details. Failed dispatches are visible even when schedules are collapsed.
 
 Workflow questions link directly to the run in T3. Project history shows runs associated with the selected project on that machine. Follow a link to inspect the evidence and respond in T3. Opening Cockpit sends no answers and starts no agent.
 
 ## Work with a PM
 
 1. Select a checkout and choose a top-level conversation in **PM brief preview**. To start fresh, use **Draft new PM**, check the environment, model and permissions in T3, then send the draft yourself.
-2. Choose **Use as my PM** to remember a conversation on this device. **Forget PM** removes the shortcut. Neither changes T3 pins, shared PM assignments or schedules.
-3. Read **Goal**, **Next** and **Watch** from labeled lines in completed replies. Each line shows its turn and time. Choose **Open conversation** for context. **Earlier reply** flags older information. A brief cannot establish approval or completion.
-4. Use the PM actions to draft a question about priorities, blockers, issues or progress, or start a project document interview or review. Check the text and send in T3. An existing composer draft is preserved. Confirm proposed edits in the conversation.
+2. Choose **Use as my PM** to remember a conversation on this device. Open **PM settings** (•••) beside **Project manager** to draft another PM or choose **Forget PM** to remove the shortcut. Neither changes T3 pins, shared PM assignments or schedules.
+3. The brief shows **Next**, **Goal** and **Watch** when available from labeled lines in completed replies. Each line shows its turn and time. Choose **Open conversation** for context. **Earlier reply** flags older information. A brief cannot establish approval or completion.
+4. Use **Ask PM** to draft a question about priorities, blockers, issues or progress, or start a project document interview or review. Check the text and send in T3. An existing composer draft is preserved. Confirm proposed edits in the conversation.
 
 **Tracked work** saves a brief or issue URL. Use **Draft thread** to open the brief in T3, or tick it off and reopen or remove it later. Tracking alone starts no work. Stars, tracked work and PM shortcuts live in local storage, separate from private records. Keep secrets out of briefs.
 
@@ -38,7 +40,7 @@ Workflow questions link directly to the run in T3. Project history shows runs as
 
 ## Schedules and private operations
 
-Open a PM conversation’s schedule links to inspect T3 tasks for that thread. Dispatch status describes sending a task. It cannot establish that work finished. Check the existing private scheduler before setting up similar tasks.
+Expand **Schedules** for the selected PM thread or choose **Open all schedules** for the environment. Dispatch status describes sending a task. It cannot establish that work finished. Check the existing private scheduler before setting up similar tasks.
 
 The private service still owns unattended PM check-ins, shared assignments, protected approvals, site reservations, candidate verification, audit records and private browser access. No data migration runs on startup. The [project contract](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/packages/contracts/src/project.ts) lacks a revision-checked PM field. The [desktop request policy](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/desktop/src/window/RemoteRequestHeaders.ts#L88) prevents the private service from verifying the loopback origin.
 
