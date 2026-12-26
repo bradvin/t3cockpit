@@ -3,7 +3,7 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type OrchestrationProjectShell } from "@t3tools/contracts";
 import { readEnvironmentScope } from "~/state/session";
 import { readThreadShell, readProject } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -37,13 +37,24 @@ const prompts = {
     "Check progress against approved outcomes across this project. Report ON TRACK, NEEDS INPUT or DONE with evidence. Read only. Do not contact other threads or answer a request.",
 };
 function currentCheckout(project: Project) {
-  const current = readProject(project.ref);
+  return matchesCheckout(
+    project,
+    readProject(project.ref),
+    readEnvironmentScope(project.ref.environmentId, AuthOrchestrationOperateScope),
+  );
+}
+
+export function matchesCheckout(
+  project: Project,
+  current: (Project["details"] & Pick<OrchestrationProjectShell, "archivedAt">) | null,
+  canOperate: boolean,
+) {
   return (
-    current &&
+    current !== null &&
     !current.archivedAt &&
     project.machine.canOperate &&
     project.machine.state === "live" &&
-    readEnvironmentScope(project.ref.environmentId, AuthOrchestrationOperateScope) &&
+    canOperate &&
     copyKey({ ...project, details: current }) === copyKey(project)
   );
 }
@@ -61,9 +72,13 @@ export function offerPrompt(thread: Conversation, project: Project, prompt: stri
     !isBriefSource(live.source)
   )
     return false;
+  return fillEmptyDraft(thread.ref, prompt);
+}
+
+export function fillEmptyDraft(ref: Conversation["ref"], prompt: string) {
   const drafts = useComposerDraftStore.getState();
-  if (composerDraftHasUserContent(drafts.getComposerDraft(thread.ref))) return false;
-  drafts.setPrompt(thread.ref, prompt);
+  if (composerDraftHasUserContent(drafts.getComposerDraft(ref))) return false;
+  drafts.setPrompt(ref, prompt);
   return true;
 }
 export function PMActions({ project, source }: { project: Project; source: Conversation }) {
