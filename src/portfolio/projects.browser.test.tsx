@@ -294,13 +294,13 @@ it("refreshes a starred sidebar row when an unstarred environment changes", asyn
   };
   await using screen = await render(view("live", 0), { router: "/cockpit" });
   const row = screen.getByRole("link", { name: /Library/ });
-  await expect.element(row).toHaveTextContent("Working");
+  await expect.element(row.getByText("Working", { exact: true })).toBeVisible();
   await screen.rerender(view("live", 2));
-  await expect.element(row).toHaveTextContent("Needs attention 2");
+  await expect.element(row.getByText("Needs attention 2", { exact: true })).toBeVisible();
   await screen.rerender(view("offline", 2));
-  await expect.element(row).toHaveTextContent("Working");
+  await expect.element(row.getByText("Working", { exact: true })).toBeVisible();
   await screen.rerender(view("live", 1));
-  await expect.element(row).toHaveTextContent("Needs attention");
+  await expect.element(row.getByText("Needs attention", { exact: true })).toBeVisible();
   await row.click();
   await vi.waitFor(() =>
     expect(screen.router!.state.location.search).toEqual({ env: laptop, project: projectId }),
