@@ -1,3 +1,4 @@
+import { reorderSidebarProjects, sortSidebarProjects, type SidebarSortMode } from "./sidebarSort";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId, type RepositoryIdentity } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
@@ -199,4 +200,54 @@ it("rolls workflow decisions into the right environment, without marking an enti
   expect(
     withWorkflowStatus(projects, [{ environmentId: local, result: { _tag: "Failure" } }])[0]!.state,
   ).toEqual("idle");
+});
+
+it("sorts sidebar groups across checkouts without changing the selected copy or directory", () => {
+  const a = copy(local);
+  const b = copy(remote);
+  const c = copy(peer, null);
+  c.details = { ...c.details, title: "Archive" };
+  const projects = indexProjects(
+    [a, b, c],
+    [
+      thread(a, "idle"),
+      { ...thread(b, "completed"), updatedAt: "2026-12-12T10:00:00.000Z" },
+      thread(c, "input"),
+    ],
+  );
+  const { groups } = groupProjects(projects, { env: local, project: projectId });
+  const [archive, library] = groups;
+  const stars = new Set([library!.key]);
+  const sorted = (mode: SidebarSortMode) =>
+    sortSidebarProjects(groups, mode, [library!.key, "missing"], stars);
+  expect(sorted("priority")).toEqual([archive, library]);
+  expect(sorted("az")).toEqual([archive, library]);
+  for (const mode of ["za", "recent", "starred", "manual"] as const) {
+    expect(sorted(mode)).toEqual([library, archive]);
+    expect(sorted(mode)[0]?.target.ref).toEqual(a.ref);
+  }
+  expect(groups).toEqual([archive, library]);
+});
+
+it("keeps filtered and disconnected slots in manual order when new projects appear", () => {
+  const saved = ["a", "filtered", "b", "offline", "c"];
+  const all = ["a", "filtered", "b", "c", "new"];
+  const visible = ["a", "b", "c", "new"];
+  expect(reorderSidebarProjects(saved, all, visible, "new", "b")).toEqual([
+    "a",
+    "filtered",
+    "new",
+    "offline",
+    "b",
+    "c",
+  ]);
+  expect(reorderSidebarProjects(saved, all, visible, "a", "c")).toEqual([
+    "b",
+    "filtered",
+    "c",
+    "offline",
+    "a",
+    "new",
+  ]);
+  expect(reorderSidebarProjects(saved, all, visible, "a", "gone")).toEqual(saved);
 });

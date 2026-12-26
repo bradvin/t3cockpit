@@ -10,8 +10,16 @@ import { Switch } from "~/components/ui/switch";
 import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { cn } from "~/lib/utils";
 import { useCockpit } from "../native/useCockpit";
-import { cockpitSearch, groupProjects, type Inventory, type Project } from "./projects";
-import { copyKey, useCockpitMode, useStars } from "./preferences";
+import {
+  cockpitSearch,
+  groupProjects,
+  type Inventory,
+  type Project,
+  type ProjectGroup,
+} from "./projects";
+import { ManualProjectList, SidebarProjectSort } from "./SidebarProjectSort";
+import { reorderSidebarProjects, sortSidebarProjects } from "./sidebarSort";
+import { copyKey, useCockpitMode, useSidebarSort, useStars } from "./preferences";
 
 export function CockpitNavigation() {
   const [enabled, setEnabled] = useCockpitMode();
@@ -108,11 +116,60 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   const [query, setQuery] = useState("");
   const [stars] = useStars();
   const { groups } = groupProjects(inventory.projects, search);
-  const visible = groups.filter((group) =>
+  const [sort, setSort] = useSidebarSort();
+  const starredCopies = new Set(stars);
+  const starredGroups = new Set(
+    groups
+      .filter((group) => group.copies.some((copy) => starredCopies.has(copyKey(copy))))
+      .map((group) => group.key),
+  );
+  const ordered = sortSidebarProjects(groups, sort.mode, sort.order, starredGroups);
+  const visible = ordered.filter((group) =>
     [group.title, ...group.copies.map((copy) => copy.details.title)].some((title) =>
       title.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   );
+  const projectLink = (group: ProjectGroup) => {
+    const { ref } = group.target;
+    const selected =
+      !search.list && search.env === ref.environmentId && search.project === ref.projectId;
+    const starred = starredGroups.has(group.key);
+    return (
+      <Link
+        key={group.key}
+        to="/cockpit"
+        search={{ env: ref.environmentId, project: ref.projectId }}
+        activeOptions={{ exact: true }}
+        aria-current={selected ? "page" : undefined}
+        title={group.title}
+        className={cn(
+          "flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+          selected &&
+            "bg-info/15 font-medium text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
+        )}
+        onClick={() => {
+          if (isMobile) setOpenMobile(false);
+        }}
+      >
+        <ProjectFavicon project={group.target.details} className="size-4 shrink-0" defer />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1">
+            <span className="truncate">{group.title}</span>
+            {starred && (
+              <StarIcon
+                className="size-3 shrink-0 fill-current text-warning-foreground"
+                aria-label={gt`Starred`}
+              />
+            )}
+          </div>
+          {group.machine && (
+            <div className="truncate text-xs text-muted-foreground">{group.machine}</div>
+          )}
+        </div>
+        <StateLabel state={group.state} count={group.attention} />
+      </Link>
+    );
+  };
   return (
     <nav aria-label={gt`Cockpit projects`} className="min-w-0 pb-3">
       <Link
@@ -145,51 +202,43 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      <div className="mb-1 flex items-center justify-between px-2 text-xs font-medium text-muted-foreground">
+      <div className="mb-1 flex items-center gap-1.5 pr-1 pl-2 text-xs font-medium text-muted-foreground">
         <T>Projects</T>
-        <span>{visible.length}</span>
+        <span className="tabular-nums">{visible.length}</span>
+        <SidebarProjectSort
+          mode={sort.mode}
+          onChange={(mode) =>
+            setSort({
+              mode,
+              order:
+                mode === "manual" && !sort.order.length
+                  ? ordered.map((group) => group.key)
+                  : sort.order,
+            })
+          }
+        />
       </div>
-      {visible.map((group) => {
-        const { ref } = group.target;
-        const selected =
-          !search.list && search.env === ref.environmentId && search.project === ref.projectId;
-        const starred = group.copies.some((copy) => stars.includes(copyKey(copy)));
-        return (
-          <Link
-            key={group.key}
-            to="/cockpit"
-            search={{ env: ref.environmentId, project: ref.projectId }}
-            activeOptions={{ exact: true }}
-            aria-current={selected ? "page" : undefined}
-            title={group.title}
-            className={cn(
-              "flex min-h-12 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-              selected &&
-                "bg-info/15 font-medium text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
-            )}
-            onClick={() => {
-              if (isMobile) setOpenMobile(false);
-            }}
-          >
-            <ProjectFavicon project={group.target.details} className="size-4 shrink-0" defer />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1">
-                <span className="truncate">{group.title}</span>
-                {starred && (
-                  <StarIcon
-                    className="size-3 shrink-0 fill-current text-warning-foreground"
-                    aria-label={gt`Starred`}
-                  />
-                )}
-              </div>
-              {group.machine && (
-                <div className="truncate text-xs text-muted-foreground">{group.machine}</div>
-              )}
-            </div>
-            <StateLabel state={group.state} count={group.attention} />
-          </Link>
-        );
-      })}
+      {sort.mode === "manual" ? (
+        <ManualProjectList
+          groups={visible}
+          onMove={(from, to) =>
+            setSort({
+              mode: "manual",
+              order: reorderSidebarProjects(
+                sort.order,
+                ordered.map((group) => group.key),
+                visible.map((group) => group.key),
+                from,
+                to,
+              ),
+            })
+          }
+        >
+          {projectLink}
+        </ManualProjectList>
+      ) : (
+        visible.map(projectLink)
+      )}
       {visible.length === 0 && (
         <p className="p-2 text-xs text-muted-foreground">
           {inventory.ready ? gt`No matching projects` : gt`Loading projects…`}

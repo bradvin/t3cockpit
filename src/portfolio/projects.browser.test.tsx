@@ -1,3 +1,4 @@
+import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { useLocation } from "@tanstack/react-router";
 import { isSidebarUtilityPage } from "~/components/sidebar/mainAppLocation";
@@ -492,4 +493,65 @@ it("lists every unsent draft for just the selected checkout and resumes the orig
   await screen.getByRole("link", { name: "Second draft" }).click();
   await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/draft/newer"));
   expect(initial.getComposerDraft(current)?.prompt).toBe("Second draft\nMore detail");
+});
+
+it("remembers sidebar sorting and moves projects by keyboard and pointer without opening them", async () => {
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const { CockpitProjects } = await import("./CockpitNavigation");
+  const inventory = fixture();
+  inventory.projects = inventory.projects.map((project) => ({
+    ...project,
+    details: {
+      ...project.details,
+      title: project.ref.environmentId === studio ? "Zebra" : "Atlas",
+    },
+  }));
+  const sidebar = (
+    <SidebarProvider>
+      <CockpitProjects inventory={inventory} />
+    </SidebarProvider>
+  );
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => localStorage.removeItem("t3cockpit:project-sort:v1"));
+  await using screen = await render(sidebar, { router: "/cockpit" });
+  const titles = () =>
+    [...screen.container.querySelectorAll("nav a[title]")].map((row) => row.getAttribute("title"));
+  const choose = async (name: string) => {
+    await screen.getByRole("button", { name: /Sort projects/ }).click();
+    await page.getByRole("menuitemradio", { name }).click();
+  };
+  expect(titles()).toEqual(["Atlas", "Zebra"]);
+  await choose("Name Z–A");
+  await vi.waitFor(() => expect(titles()).toEqual(["Zebra", "Atlas"]));
+  await choose("Manual");
+  const handle = screen.getByRole("button", { name: "Reorder Zebra" });
+  await expect.element(handle).toBeVisible();
+  handle.element().focus();
+  await userEvent.keyboard("[Space]");
+  await expect.element(handle).toHaveAttribute("aria-pressed", "true");
+  await userEvent.keyboard("[ArrowDown]");
+  await userEvent.keyboard("[Space]");
+  await vi.waitFor(() => expect(titles()).toEqual(["Atlas", "Zebra"]));
+  expect(screen.router!.state.location.href).toBe("/cockpit");
+  await choose("Name Z–A");
+  await screen.unmount();
+  await using restored = await render(sidebar, { router: "/cockpit" });
+  await expect
+    .element(restored.getByRole("button", { name: "Sort projects by Name Z–A" }))
+    .toBeVisible();
+  await restored.getByRole("button", { name: /Sort projects/ }).click();
+  await page.getByRole("menuitemradio", { name: "Manual" }).click();
+  await expect.element(restored.getByRole("button", { name: "Reorder Atlas" })).toBeVisible();
+  expect(restored.container.querySelector("nav a[title]")?.getAttribute("title")).toBe("Atlas");
+  await userEvent.dragAndDrop(
+    restored.getByRole("button", { name: "Reorder Atlas" }),
+    restored.getByRole("button", { name: "Reorder Zebra" }),
+    { steps: 12 },
+  );
+  await vi.waitFor(() =>
+    expect(restored.container.querySelector("nav a[title]")?.getAttribute("title")).toBe("Zebra"),
+  );
+  expect(restored.router!.state.location.href).toBe("/cockpit");
+  await restored.getByRole("link", { name: /Zebra/ }).click();
+  await vi.waitFor(() => expect(restored.router!.state.location.search).toEqual(search));
 });

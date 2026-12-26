@@ -16,6 +16,8 @@ Use the row link for attachments, existing T3 drafts, child requests, multiple p
 
 Choose **Projects** to see the directory. Search the sidebar or filter the directory by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
 
+Use the sort menu beside **Projects** in the sidebar. **Priority** puts projects needing attention first. Choose **Name A–Z**, **Name Z–A**, **Recent activity** (latest open thread update across all copies), or **Starred first**. Choose **Manual** to drag projects by their handles. With a handle focused, press Space, use the arrow keys, then press Space to drop or Escape to cancel. Reordering search results keeps hidden projects in place. Cockpit remembers the sort and manual order on this device. The project directory and T3’s standard sidebar keep their own order.
+
 Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project and expand **Environments** to switch checkouts. The current machine and path stay visible, along with any other machines that need attention. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
 
 In Cockpit mode, click the project name in a thread’s breadcrumb to return to that checkout’s landing page. With Cockpit off, the same button starts a new thread as usual.
