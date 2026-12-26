@@ -3,7 +3,7 @@ import { RunId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { makeThreadFixture } from "~/test-fixtures";
-import { conversations } from "./threads";
+import { conversations, draftTargets } from "./threads";
 
 const now = "2026-12-01T12:00:00.000Z";
 const base = makeThreadFixture();
@@ -106,6 +106,14 @@ it("keeps awaited work active after a turn ends, but leaves unrelated commands a
 
 it("hides archived, settled, deleted and snoozed work while honoring T3 wake-ups", () => {
   const snoozed = { ...running, snoozedAt: now, snoozedUntil: "2026-12-05T12:00:00.000Z" };
+  expect(
+    draftTargets([
+      { ...running, archivedAt: now },
+      { ...running, settledOverride: "settled", id: ThreadId.make("settled") },
+      { ...running, deletedAt: now },
+      snoozed,
+    ]).map((thread) => thread.ref.threadId),
+  ).toEqual(["settled", running.id]);
   expect(
     conversations(
       [

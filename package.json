@@ -5,6 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs --check"
+    "test": "node scripts/build.mjs --check",
+    "setup": "node scripts/build.mjs --setup",
+    "doctor": "node scripts/build.mjs --doctor",
+    "screenshots": "node scripts/build.mjs --screenshots",
+    "test:setup": "node --test scripts/bootstrap.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

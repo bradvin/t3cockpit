@@ -1,14 +1,13 @@
 import { Tracked } from "../work/Tracked";
-import { ProjectTools } from "../work/Actions";
+import { DraftButton } from "../work/Actions";
 import { ProjectDrafts } from "./ProjectDrafts";
 import { InboxFeed } from "./InboxFeed";
 import { Inbox } from "../work/Inbox";
 import { Link } from "@tanstack/react-router";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T, useGT } from "gt-react";
 import { InboxIcon, SearchIcon, StarIcon } from "lucide-react";
 import { copyKey, toggle, useStars } from "./preferences";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Badge } from "~/components/ui/badge";
@@ -29,10 +28,12 @@ import {
   type CockpitSearch,
   type Inventory,
   type ProjectGroup,
-  type Project,
   type Conversation,
 } from "./projects";
-import { Checkouts, ProjectRow, ThreadRow } from "./ProjectRows";
+import { ThreadDetailsSection } from "~/components/chat/ThreadDetailsSection";
+import { CheckoutLocation, ProjectLinks, ProjectRow } from "./ProjectRows";
+import { ProjectCanvas } from "./ProjectCanvas";
+import { OpenThreads } from "./OpenThreads";
 
 function Notice({ children }: { children: ReactNode }) {
   return (
@@ -232,61 +233,95 @@ function Overview({
 }
 
 function ProjectBody({
-  project,
+  titlebarRef,
+  group,
   threads,
   inventory,
 }: {
-  project: Project;
+  titlebarRef: RefObject<HTMLDivElement | null>;
+  group: ProjectGroup;
   threads: readonly Conversation[];
   inventory: Inventory;
 }) {
   const gt = useGT();
+  const project = group.target;
+  const [stars, setStars] = useStars();
   const selection = useProjectBrief(project, threads);
-  return (
-    <div className="mt-5 grid items-start gap-7 border-t pt-5 @min-[900px]:grid-cols-[minmax(0,1fr)_19rem] @min-[900px]:gap-10">
-      <div className="min-w-0 space-y-7">
-        <BriefPanel selection={selection} />
-        <ProjectDrafts project={project.ref} />
-        <section>
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <T>Open threads</T>
-            <span className="text-xs font-normal text-muted-foreground">{threads.length}</span>
-          </h2>
-          {threads.length === 0 ? (
-            <Notice>
-              <T>No open threads in this project.</T>
-            </Notice>
-          ) : (
-            <ul className="mt-2 divide-y border-y">
-              {threads.map((thread) => (
-                <li key={scopedThreadKey(thread.ref)}>
-                  <ThreadRow thread={thread} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-      <aside
-        aria-label={gt`Project activity`}
-        className="min-w-0 divide-y text-sm @min-[900px]:border-l @min-[900px]:pl-6"
+  // The activity card moves between an inline panel and a portal as the window resizes.
+  const [workBrief, setWorkBrief] = useState("");
+  const activity = (
+    <>
+      <ThreadDetailsSection
+        headingId="project-links-heading"
+        title={gt`Project`}
+        showHeading={false}
+        separated={false}
       >
-        <h2 className="flex min-h-10 items-center pb-2 font-semibold">
-          <T>Project activity</T>
-        </h2>
-        <Tracked project={project} />
-        {selection.source && selection.brief ? (
-          <ThreadSchedules
-            key={selection.source.ref.threadId}
-            project={project.ref}
-            threadId={selection.source.ref.threadId}
-          />
-        ) : (
-          <AllSchedules project={project.ref} />
-        )}
-        <Inbox inventory={inventory} project={project} />
-      </aside>
-    </div>
+        <ProjectLinks group={group} />
+      </ThreadDetailsSection>
+      {project.machine.state === "live" && (
+        <ThreadDetailsSection headingId="project-activity-heading" title={gt`Project activity`}>
+          <Tracked project={project} value={workBrief} setValue={setWorkBrief} />
+          {project.machine.canReadBriefs && (!selection.choice || selection.brief) ? (
+            <ThreadSchedules
+              key={selection.source?.ref.threadId ?? "project"}
+              project={project.ref}
+              threadId={selection.brief ? selection.source?.ref.threadId : undefined}
+            />
+          ) : (
+            <AllSchedules project={project.ref} />
+          )}
+          <Inbox inventory={inventory} project={project} />
+        </ThreadDetailsSection>
+      )}
+    </>
+  );
+  return (
+    <ProjectCanvas titlebarRef={titlebarRef} activity={activity}>
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight">
+            {group.title}
+          </h1>
+          <button
+            type="button"
+            aria-label={gt`Star this checkout`}
+            aria-pressed={stars.includes(copyKey(project))}
+            onClick={() => setStars((keys) => toggle(keys, copyKey(project)))}
+            className="group rounded-md p-2 hover:bg-accent"
+          >
+            <StarIcon className="size-4 group-aria-pressed:fill-current group-aria-pressed:text-warning-foreground" />
+          </button>
+        </div>
+        {project.machine.state === "live" && <DraftButton project={project} primary />}
+      </div>
+      <CheckoutLocation group={group} />
+      {project.machine.state === "loading" ? (
+        <Notice>
+          <T>Loading project…</T>
+        </Notice>
+      ) : project.machine.state === "offline" ? (
+        <Notice>{gt`${{ machine: project.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
+      ) : (
+        <div className="mt-5 min-w-0 space-y-7 border-t pt-5">
+          <BriefPanel selection={selection} />
+          <ProjectDrafts project={project.ref} />
+          <section>
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <T>Open threads</T>
+              <span className="text-xs font-normal text-muted-foreground">{threads.length}</span>
+            </h2>
+            {threads.length === 0 ? (
+              <Notice>
+                <T>No open threads in this project.</T>
+              </Notice>
+            ) : (
+              <OpenThreads project={project} threads={threads} />
+            )}
+          </section>
+        </div>
+      )}
+    </ProjectCanvas>
   );
 }
 
@@ -298,102 +333,75 @@ export function CockpitHome({
   search: CockpitSearch;
 }) {
   const gt = useGT();
-  const [stars, setStars] = useStars();
   const view = projectView(inventory, search);
+  const titlebarRef = useRef<HTMLDivElement>(null);
   return (
     <SidebarInset {...workspaceAreaProps("cockpit", 1)} className="h-dvh min-h-0 overflow-hidden">
-      <WorkspacePageHeader electron={isElectron}>
-        <WorkspaceBreadcrumb ariaLabel={gt`Cockpit navigation`}>
-          <WorkspaceBreadcrumbItem current={view.kind === "overview"}>
-            {view.kind === "overview" ? (
-              <T>Cockpit</T>
-            ) : (
-              <Link
-                className="hover:text-foreground [-webkit-app-region:no-drag]"
-                to="/cockpit"
-                search={view.kind === "project" ? { ...search, list: true } : {}}
-              >
+      <div ref={titlebarRef} className="shrink-0">
+        <WorkspacePageHeader electron={isElectron}>
+          <WorkspaceBreadcrumb ariaLabel={gt`Cockpit navigation`}>
+            <WorkspaceBreadcrumbItem current={view.kind === "overview"}>
+              {view.kind === "overview" ? (
                 <T>Cockpit</T>
-              </Link>
-            )}
-          </WorkspaceBreadcrumbItem>
-          {view.kind !== "overview" && (
-            <>
-              <WorkspaceBreadcrumbSeparator />
-              <WorkspaceBreadcrumbItem current>
-                <span className="truncate">
-                  {view.kind === "project" ? view.group.title : <T>Project</T>}
-                </span>
-              </WorkspaceBreadcrumbItem>
-            </>
-          )}
-        </WorkspaceBreadcrumb>
-      </WorkspacePageHeader>
-      <div
-        key={JSON.stringify(search)}
-        className="@container scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
-      >
-        <div
-          className={
-            view.kind === "project"
-              ? "max-w-[74rem] px-4 py-5 @min-[600px]:px-7 @min-[600px]:py-7"
-              : "mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10"
-          }
-        >
-          {view.kind === "overview" && (
-            <Overview list={!!search.list} inventory={inventory} groups={view.groups} />
-          )}
-          {view.kind === "loading" && (
-            <Notice>
-              <T>Loading project…</T>
-            </Notice>
-          )}
-          {view.kind === "offline" && (
-            <Notice>{gt`${{ machine: view.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
-          )}
-          {view.kind === "missing" && (
-            <Notice>
-              <T>This project is unavailable in the selected environment.</T>
-            </Notice>
-          )}
-          {view.kind === "project" && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-x-4">
-                <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight">
-                    {view.group.title}
-                  </h1>
-                  <button
-                    type="button"
-                    aria-label={gt`Star this checkout`}
-                    aria-pressed={stars.includes(copyKey(view.project))}
-                    onClick={() => setStars((keys) => toggle(keys, copyKey(view.project)))}
-                    className="group rounded-md p-2 hover:bg-accent"
-                  >
-                    <StarIcon className="size-4 group-aria-pressed:fill-current group-aria-pressed:text-warning-foreground" />
-                  </button>
-                </div>
-                {view.project.machine.state === "live" && <ProjectTools project={view.project} />}
-              </div>
-              <Checkouts group={view.group} />
-              {view.project.machine.state === "loading" ? (
-                <Notice>
-                  <T>Loading project…</T>
-                </Notice>
-              ) : view.project.machine.state === "offline" ? (
-                <Notice>{gt`${{ machine: view.project.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
               ) : (
-                <ProjectBody
-                  key={copyKey(view.project)}
-                  project={view.project}
-                  threads={view.threads}
-                  inventory={inventory}
-                />
+                <Link
+                  className="hover:text-foreground [-webkit-app-region:no-drag]"
+                  to="/cockpit"
+                  search={view.kind === "project" ? { ...search, list: true } : {}}
+                >
+                  <T>Cockpit</T>
+                </Link>
               )}
-            </>
+            </WorkspaceBreadcrumbItem>
+            {view.kind !== "overview" && (
+              <>
+                <WorkspaceBreadcrumbSeparator />
+                <WorkspaceBreadcrumbItem current>
+                  <span className="truncate">
+                    {view.kind === "project" ? view.group.title : <T>Project</T>}
+                  </span>
+                </WorkspaceBreadcrumbItem>
+              </>
+            )}
+          </WorkspaceBreadcrumb>
+          {view.kind === "project" && (
+            <span aria-hidden className="w-(--workspace-titlebar-control-size) shrink-0" />
           )}
-        </div>
+        </WorkspacePageHeader>
       </div>
+      {view.kind === "project" ? (
+        <ProjectBody
+          key={copyKey(view.project)}
+          titlebarRef={titlebarRef}
+          group={view.group}
+          threads={view.threads}
+          inventory={inventory}
+        />
+      ) : (
+        <div
+          key={JSON.stringify(search)}
+          className="@container scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
+        >
+          <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
+            {view.kind === "overview" && (
+              <Overview list={!!search.list} inventory={inventory} groups={view.groups} />
+            )}
+            {view.kind === "loading" && (
+              <Notice>
+                <T>Loading project…</T>
+              </Notice>
+            )}
+            {view.kind === "offline" && (
+              <Notice>{gt`${{ machine: view.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
+            )}
+            {view.kind === "missing" && (
+              <Notice>
+                <T>This project is unavailable in the selected environment.</T>
+              </Notice>
+            )}
+          </div>
+        </div>
+      )}
     </SidebarInset>
   );
 }

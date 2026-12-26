@@ -1,7 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import type { ScheduledTask, ScopedProjectRef, ThreadId } from "@t3tools/contracts";
+import {
+  scheduledTaskThreadMode,
+  type ScheduledTask,
+  type ScopedProjectRef,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowUpRightIcon, CalendarClockIcon, ChevronRightIcon } from "lucide-react";
+import { ThreadDetailsControl } from "~/components/chat/ThreadDetailsControl";
+import { ActivityRow } from "../portfolio/ActivityRow";
+import { ArrowUpRightIcon, CalendarClockIcon } from "lucide-react";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useClientSettings } from "~/hooks/useSettings";
+import { formatDateTimeTimestamp } from "~/timestampFormat";
 import { ScheduledRelativeLabel } from "~/components/settings/ScheduledRelativeLabel";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -27,15 +38,78 @@ export function AllSchedules({
   nested?: boolean;
 }) {
   return (
-    <Link
-      className="flex min-h-11 items-center gap-2 text-sm hover:underline"
-      to="/settings/scheduled-tasks"
-      search={{ environmentId: project.environmentId }}
+    <ThreadDetailsControl
+      render={
+        <Link to="/settings/scheduled-tasks" search={{ environmentId: project.environmentId }} />
+      }
     >
       <CalendarClockIcon aria-hidden className="size-4 text-muted-foreground" />
       {nested ? <T>Open all schedules</T> : <T>Schedules</T>}
       <ArrowUpRightIcon className="ml-auto size-4 text-muted-foreground" />
-    </Link>
+    </ThreadDetailsControl>
+  );
+}
+
+export function useThreadSchedules(project: ScopedProjectRef, threadId?: ThreadId) {
+  const { environmentId, projectId } = project;
+  const query = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+    useMessages(),
+  );
+  const tasks = query.data?.tasks.filter(
+    (task) =>
+      task.projectId === projectId && (threadId === undefined || task.threadId === threadId),
+  );
+  return { query, tasks };
+}
+
+export function isPMCheckIn(task: ScheduledTask) {
+  return (
+    task.enabled &&
+    !task.blockedByPolicy &&
+    scheduledTaskThreadMode(task) !== "new_thread" &&
+    (task.schedule.type === "interval" || task.schedule.type === "fixed_time")
+  );
+}
+
+export function NextPMCheckIn({
+  project,
+  checkIns,
+}: {
+  project: ScopedProjectRef;
+  checkIns: readonly ScheduledTask[];
+}) {
+  const minute = useNowMinute();
+  const now = Date.parse(minute + ":00.000Z");
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const next = checkIns
+    .filter((task) => task.nextRunAt && Date.parse(task.nextRunAt) >= now)
+    .toSorted((a, b) => Date.parse(a.nextRunAt!) - Date.parse(b.nextRunAt!))[0];
+  if (!next?.nextRunAt)
+    return (
+      <p className="text-xs text-muted-foreground">
+        <T>Next check-in time unavailable</T>
+      </p>
+    );
+  return (
+    <SharedTooltipTrigger
+      label={formatDateTimeTimestamp(next.nextRunAt, timestampFormat)}
+      render={
+        <Link
+          to="/settings/scheduled-tasks"
+          search={{ environmentId: project.environmentId, taskId: next.id }}
+          className="flex w-fit items-center gap-1.5 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-ring pointer-coarse:min-h-11"
+        />
+      }
+    >
+      <CalendarClockIcon className="size-3.5 shrink-0" aria-hidden />
+      <span>
+        <T>Next check-in</T>{" "}
+        <time dateTime={next.nextRunAt} className="underline underline-offset-2">
+          <ScheduledRelativeLabel value={next.nextRunAt} />
+        </time>
+      </span>
+    </SharedTooltipTrigger>
   );
 }
 
@@ -46,28 +120,20 @@ export function ThreadSchedules({
   threadId,
 }: {
   project: ScopedProjectRef;
-  threadId: ThreadId;
+  threadId?: ThreadId | undefined;
 }) {
   const gt = useGT();
-  const { environmentId, projectId } = project;
-  const query = useEnvironmentQuery(
-    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
-    useMessages(),
-  );
-  const tasks = query.data?.tasks.filter(
-    (task) => task.projectId === projectId && task.threadId === threadId,
-  );
+  const { environmentId } = project;
+  const { query, tasks } = useThreadSchedules(project, threadId);
   const failed = tasks?.filter((t) => t.lastRunStatus === "failed").length ?? 0;
   const blocked = tasks?.some((t) => t.blockedByPolicy);
   return (
     <section aria-label={gt`T3 schedules`}>
-      <details className="group text-xs text-muted-foreground">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-          <CalendarClockIcon aria-hidden className="size-4" />
-          <span className="mr-auto text-sm text-foreground">
-            <T>Schedules</T>
-          </span>
-          {query.error ? (
+      <ActivityRow
+        title={gt`Schedules`}
+        icon={CalendarClockIcon}
+        status={
+          query.error ? (
             <span role="status" className="text-destructive">
               <T>Could not verify</T>
             </span>
@@ -81,11 +147,11 @@ export function ThreadSchedules({
             </span>
           ) : (
             tasks.length
-          )}
-          <ChevronRightIcon className="size-4 group-open:rotate-90" />
-        </summary>
+          )
+        }
+      >
         <p className="pb-1">
-          <T>T3 schedules for this thread</T>
+          {threadId ? <T>T3 schedules for this thread</T> : <T>T3 schedules for this project</T>}
         </p>
         {query.isSuccess && !query.error && tasks && (
           <ul className="divide-y">
@@ -118,7 +184,7 @@ export function ThreadSchedules({
         <p className="pb-3">
           <T>Private PM check-ins are tracked separately in the private cockpit.</T>
         </p>
-      </details>
+      </ActivityRow>
     </section>
   );
 }

@@ -3,6 +3,7 @@ dist/
 dist-review/
 dist-review-*/
 .t3/
+.factory/
 .cockpit*/
 .env
 .env.*

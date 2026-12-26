@@ -4,7 +4,7 @@ import { useLocation } from "@tanstack/react-router";
 import { isSidebarUtilityPage } from "~/components/sidebar/mainAppLocation";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { copyKey } from "./preferences";
@@ -16,6 +16,12 @@ const studio = EnvironmentId.make("studio");
 const projectId = ProjectId.make("shared");
 const threadId = ThreadId.make("review");
 const search = { env: studio, project: projectId };
+
+async function desktopViewport() {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1280, 800);
+}
 
 function fixture(state: Machine["state"] = "live", grouped = false): Inventory {
   const machines = new Map<string, Machine>([
@@ -51,7 +57,12 @@ function fixture(state: Machine["state"] = "live", grouped = false): Inventory {
     status: grouped && ref.environmentId === laptop ? ("working" as const) : ("input" as const),
     updatedAt: "2026-12-26T12:00:00Z",
   }));
-  return { ready: true, machines, projects: indexProjects(projects, threads) };
+  return {
+    ready: true,
+    machines,
+    projects: indexProjects(projects, threads),
+    draftTargets: threads,
+  };
 }
 
 function Dashboard({ inventory = fixture() }: { inventory?: Inventory }) {
@@ -83,6 +94,7 @@ it("keeps the exact environment and project through a native thread visit, Back 
 });
 
 it("does not open stale cached threads or substitute another environment while reconnecting", async () => {
+  await desktopViewport();
   const view = (state: Machine["state"]) => (
     <CockpitHome inventory={fixture(state, true)} search={search} />
   );
@@ -90,7 +102,7 @@ it("does not open stale cached threads or substitute another environment while r
   await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
   await screen.rerender(view("offline"));
   await expect.element(screen.getByText(/Studio is offline/)).toBeVisible();
-  await screen.getByText(/Environments \(/).click();
+  await screen.getByRole("button", { name: /Environments/ }).click();
   await expect.element(screen.getByRole("link", { name: /Laptop.*library/ })).toBeVisible();
   expect(screen.container.textContent).not.toContain("Laptop only");
   expect(screen.container.textContent).not.toContain("Waiting on Studio");
@@ -102,6 +114,7 @@ it("does not open stale cached threads or substitute another environment while r
 });
 
 it("shows one repository row and selects the urgent checkout until another is explicitly chosen", async () => {
+  await desktopViewport();
   const inventory = fixture("live", true);
   await using screen = await render(<Dashboard inventory={inventory} />, {
     router: "/cockpit?list=true",
@@ -114,7 +127,7 @@ it("shows one repository row and selects the urgent checkout until another is ex
   await group.click();
   await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
   expect(router.state.location.search).toEqual(search);
-  await screen.getByText(/Environments \(/).click();
+  await screen.getByRole("button", { name: /Environments/ }).click();
   await expect
     .element(screen.getByRole("link", { name: /Studio.*Read only.*projects\/library/ }))
     .toHaveAttribute("aria-current", "page");
@@ -155,6 +168,7 @@ it("shows missing peer coverage and links to Connections without inventing a che
 });
 
 it("distinguishes identical machine labels and checkout paths by their scoped IDs", async () => {
+  await desktopViewport();
   const inventory = fixture("live", true);
   inventory.projects = inventory.projects.map((copy) => ({
     ...copy,
@@ -162,8 +176,8 @@ it("distinguishes identical machine labels and checkout paths by their scoped ID
     details: { ...copy.details, workspaceRoot: "/work/library" },
   }));
   await using screen = await render(<CockpitHome inventory={inventory} search={search} />);
-  expect(screen.container.querySelector("summary")?.textContent).toContain("studio:shared");
-  await screen.getByText(/Environments \(/).click();
+  await expect.element(screen.getByText(/Build server.*studio:shared/)).toBeVisible();
+  await screen.getByRole("button", { name: /Environments/ }).click();
   await expect
     .element(screen.getByRole("link", { name: /Build server.*studio:shared/ }))
     .toBeVisible();
@@ -204,7 +218,7 @@ function withStars(inventory: Inventory, cleanup: DisposableStack) {
   localStorage.setItem(storageKey, JSON.stringify(inventory.projects.map(copyKey)));
 }
 
-it("opens All projects from an empty sidebar and stars only the checkout found by search", async () => {
+it("opens the full directory from an empty starred list and stars only the checkout found by search", async () => {
   const { SidebarProvider } = await import("~/components/ui/sidebar");
   const { CockpitProjects } = await import("./CockpitNavigation");
   const inventory = fixture("live", true);
@@ -224,10 +238,14 @@ it("opens All projects from an empty sidebar and stars only the checkout found b
   expect(nav.element().textContent).not.toMatch(/(?:Starred|Projects)\s*0/);
   expect(nav.element().querySelector("input")).toBeNull();
   await expect.element(nav.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
-  await nav.getByRole("link", { name: "All projects" }).click();
+  const projects = nav.getByRole("link", { name: /Projects\s*1/ });
+  await projects.click();
+  await expect.element(screen.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect.element(projects).toHaveAttribute("aria-current", "page");
   const field = screen.getByRole("searchbox", { name: "Search projects" });
   await field.fill("missing");
   await expect.element(screen.getByText("No matching projects")).toBeVisible();
+  await expect.element(projects).toBeVisible();
   await field.fill("LAPTOP");
   const star = screen.getByRole("button", { name: /Star Library.*Laptop/ });
   await star.click();
@@ -331,6 +349,7 @@ it("keeps the workflow inbox scoped and opens the exact question in T3", async (
 });
 
 it("tracks work without starting a thread and separates environments", async () => {
+  await desktopViewport();
   await using screen = await render(<Dashboard />, { router: "/cockpit?list=true" });
   await screen.getByRole("link", { name: /Library.*Studio/ }).click();
   await screen.getByText(/Tracked work/).click();
@@ -378,15 +397,16 @@ it("requires matching workflow source and live revision before preparing a comma
 });
 
 it("opens the starred checkout even when an unstarred sibling has a pending question", async () => {
+  await desktopViewport();
   await using screen = await render(<Dashboard inventory={fixture("live", true)} />, {
     router: "/cockpit?list=true",
   });
   await screen.getByRole("link", { name: /Library.*Needs attention/ }).click();
-  await screen.getByText(/Environments \(/).click();
+  await screen.getByRole("button", { name: /Environments/ }).click();
   await screen.getByRole("link", { name: /Laptop.*library/ }).click();
   await screen.getByRole("button", { name: "Star this checkout" }).click();
   await expect.element(screen.getByText("Needs attention · Studio")).toBeVisible();
-  await screen.getByText(/Environments \(/).click();
+  await screen.getByRole("button", { name: /Environments/ }).click();
   await screen.getByRole("link", { name: /Studio.*library/ }).click();
   await screen.getByRole("link", { name: "Cockpit" }).click();
   await screen.getByRole("button", { name: "Starred" }).click();
@@ -485,7 +505,7 @@ it("removes stale requests and leaves unlinked workflow questions accessible", a
   );
 });
 
-it("keeps the global Inbox count above starred projects and clears the checkout on click", async () => {
+it("links Inbox and Projects above stars and clears the selected checkout", async () => {
   const { SidebarProvider } = await import("~/components/ui/sidebar");
   const { CockpitProjects } = await import("./CockpitNavigation");
   const sidebar = (inventory: Inventory) => (
@@ -503,14 +523,92 @@ it("keeps the global Inbox count above starred projects and clears the checkout 
     router: "/cockpit?env=studio&project=shared",
   });
   const inbox = screen.getByRole("link", { name: /Inbox\s*2/ });
+  const projects = screen.getByRole("link", { name: /Projects\s*2/ });
   expect(screen.container.querySelector("nav a")).toBe(inbox.element());
+  expect(inbox.element().nextElementSibling).toBe(projects.element());
+  expect(projects.element().getAttribute("aria-current")).toBeNull();
+  await projects.click();
+  await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/cockpit?list=true"));
+  await expect.element(projects).toHaveAttribute("aria-current", "page");
   expect(inbox.element().getAttribute("aria-current")).toBeNull();
   await expect.element(inbox).toBeVisible();
   await inbox.click();
   await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/cockpit"));
   await expect.element(inbox).toHaveAttribute("aria-current", "page");
+  expect(projects.element().getAttribute("aria-current")).toBeNull();
   await screen.rerender(sidebar(fixture("offline", true)));
   await expect.element(screen.getByRole("link", { name: /Inbox\s*0/ })).toBeVisible();
+});
+
+it("tracks new drafts and replies across machines and resumes each original composer", async () => {
+  const { DraftId, useComposerDraftStore } = await import("~/composerDraftStore");
+  const initial = useComposerDraftStore.getState();
+  using stack = new DisposableStack();
+  stack.defer(() => useComposerDraftStore.setState(initial, true));
+  const inventory = fixture();
+  const local = inventory.projects[0]!;
+  const remote = inventory.projects[1]!;
+  const reply = remote.threads[0]!.ref;
+  const draft = DraftId.make("fresh");
+  initial.setProjectDraftThreadId(local.ref, draft, { threadId: ThreadId.make("new") });
+  initial.setPrompt(draft, "New idea");
+  initial.setPrompt(reply, "My reply\nPrivate second line");
+  initial.setPrompt(local.threads[0]!.ref, "   ");
+  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  await expect.element(screen.getByRole("heading", { name: /Drafts\s*2/ })).toBeVisible();
+  expect(screen.container.querySelector("h1 + *")?.textContent).toBe("4");
+  expect(screen.container.textContent).not.toContain("Private second line");
+  const router = screen.router!;
+  await screen.getByRole("link", { name: /Library.*Studio.*Waiting on Studio.*My reply/ }).click();
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/studio/review"));
+  expect(initial.getComposerDraft(reply)?.prompt).toBe("My reply\nPrivate second line");
+  router.history.back();
+  await screen.getByRole("link", { name: /Library.*Laptop.*New idea/ }).click();
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/draft/fresh"));
+  router.history.back();
+  await expect.element(screen.getByText("New idea")).toBeVisible();
+  initial.markDraftThreadPromoting(draft, scopeThreadRef(laptop, ThreadId.make("new")));
+  await expect.element(screen.getByRole("heading", { name: /Drafts\s*1/ })).toBeVisible();
+  initial.clearComposerContent(reply);
+  await vi.waitFor(() => expect(screen.container.textContent).not.toContain("Drafts"));
+});
+
+it("counts attachment-only replies in a quiet inbox and excludes disconnected drafts", async () => {
+  const { useComposerDraftStore } = await import("~/composerDraftStore");
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const { CockpitProjects } = await import("./CockpitNavigation");
+  const initial = useComposerDraftStore.getState();
+  using stack = new DisposableStack();
+  stack.defer(() => useComposerDraftStore.setState(initial, true));
+  const inventory = fixture("offline", true);
+  initial.setPrompt(scopeThreadRef(studio, threadId), "Offline draft");
+  const ref = scopeThreadRef(laptop, threadId);
+  const file = new File(["report"], "report.pdf", { type: "application/pdf" });
+  initial.addFiles(ref, [
+    {
+      type: "file",
+      id: "report",
+      name: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      file,
+    },
+  ]);
+  await using screen = await render(
+    <SidebarProvider className="flex-col">
+      <CockpitProjects inventory={inventory} />
+      <Dashboard inventory={inventory} />
+    </SidebarProvider>,
+    { router: "/cockpit" },
+  );
+  await expect.element(screen.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: /Laptop only.*1 attachment/ }))
+    .toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/No pending items|Offline draft/);
+  initial.clearComposerContent(ref);
+  await expect.element(screen.getByRole("link", { name: /Inbox\s*0/ })).toBeVisible();
+  await expect.element(screen.getByText(/No pending items/)).toBeVisible();
 });
 
 it("lists every unsent draft for just the selected checkout and resumes the original draft", async () => {

@@ -1,37 +1,38 @@
 import { randomUUID } from "~/lib/utils";
 import { FeatureCommand } from "./FeatureCommand";
-import { ListChecksIcon, ChevronRightIcon } from "lucide-react";
+import { Button } from "~/components/ui/button";
+import { Textarea } from "~/components/ui/textarea";
+import { Checkbox } from "~/components/ui/checkbox";
+import { ActivityRow } from "../portfolio/ActivityRow";
+import { ListChecksIcon } from "lucide-react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
 import { copyKey } from "../portfolio/preferences";
 import type { Project } from "../portfolio/projects";
-import { actionClass, DraftButton } from "./Actions";
+import { DraftButton } from "./Actions";
 
 const item = Schema.Struct({ key: Schema.String, brief: Schema.String, done: Schema.Boolean });
 const list = Schema.Array(item);
-export function Tracked({ project }: { project: Project }) {
+export function Tracked({
+  project,
+  value,
+  setValue,
+}: {
+  project: Project;
+  value: string;
+  setValue: (value: string) => void;
+}) {
   const gt = useGT();
   const [items, setItems] = useLocalStorage("t3cockpit:work:v1:" + copyKey(project), [], list);
-  const [value, setValue] = useState("");
   const open = items.filter((i) => !i.done);
   return (
-    <details className="group text-sm">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-        <ListChecksIcon aria-hidden className="size-4 text-muted-foreground" />
-        <T>Tracked work</T>
-        <span className="ml-auto text-xs text-muted-foreground">{open.length}</span>
-        <ChevronRightIcon
-          aria-hidden
-          className="size-4 text-muted-foreground group-open:rotate-90"
-        />
-      </summary>
-      <p className="my-2 text-xs text-muted-foreground">
+    <ActivityRow title={gt`Tracked work`} icon={ListChecksIcon} status={open.length}>
+      <p className="mb-2">
         <T>Stored on this device. Tracking starts no thread. Keep secrets out of briefs.</T>
       </p>
       <form
-        className="mb-3 flex items-start gap-2"
+        className="mb-2 flex flex-col items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           const brief = value.trim();
@@ -45,8 +46,8 @@ export function Tracked({ project }: { project: Project }) {
           setValue("");
         }}
       >
-        <textarea
-          className="min-w-0 flex-1 rounded-md border p-2"
+        <Textarea
+          size="sm"
           aria-label={gt`Work brief`}
           rows={2}
           maxLength={10000}
@@ -54,18 +55,17 @@ export function Tracked({ project }: { project: Project }) {
           onChange={(e) => setValue(e.target.value)}
           placeholder={gt`Add a task or issue URL`}
         />
-        <button className={actionClass} disabled={!value.trim()} type="submit">
+        <Button size="compact" variant="outline" disabled={!value.trim()} type="submit">
           <T>Track</T>
-        </button>
+        </Button>
       </form>
       {items.map((entry) => (
         <div key={entry.key} className="flex flex-wrap items-center gap-2 border-t py-2">
-          <label className="flex min-w-0 flex-1 basis-40 items-start gap-2">
-            <input
-              type="checkbox"
+          <label className="flex min-w-0 flex-1 basis-40 items-start gap-2 text-foreground">
+            <Checkbox
               checked={entry.done}
               className="mt-1"
-              onChange={() =>
+              onCheckedChange={() =>
                 setItems((prev) =>
                   prev.map((i) => (i.key === entry.key ? { ...i, done: !i.done } : i)),
                 )
@@ -81,13 +81,14 @@ export function Tracked({ project }: { project: Project }) {
             </span>
           </label>
           {entry.done ? (
-            <button
-              className={actionClass}
+            <Button
+              size="compact"
+              variant="ghost-destructive"
               type="button"
               onClick={() => setItems((prev) => prev.filter((i) => i.key !== entry.key))}
             >
               <T>Remove</T>
-            </button>
+            </Button>
           ) : (
             <>
               <DraftButton project={project} brief={entry.brief} />
@@ -98,6 +99,6 @@ export function Tracked({ project }: { project: Project }) {
           )}
         </div>
       ))}
-    </details>
+    </ActivityRow>
   );
 }

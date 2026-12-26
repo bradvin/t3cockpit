@@ -16,7 +16,7 @@ import { liveShellEnvironmentIdsAtom } from "~/state/shell";
 import { environmentThreadShells } from "~/state/threads";
 import { indexProjects, type Inventory, type Machine } from "../portfolio/projects";
 import { peerCoverage } from "./coverage";
-import { conversations } from "./threads";
+import { conversations, draftTargets } from "./threads";
 
 // Names require only thread read access and do not probe linked machines.
 const peerNames = environmentAtomList("cockpit:peer-names", (environmentId) =>
@@ -72,6 +72,7 @@ export function useCockpit(): Inventory {
     machines,
     peers: peerCoverage(machines, names, hosts.length),
     workflows: reports,
+    draftTargets: draftTargets(threads),
     projects: withWorkflowStatus(indexProjects(rows, conversations(threads, now, visits)), reports),
   };
 }

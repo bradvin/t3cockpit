@@ -1,0 +1,16 @@
+{
+  "name": "t3cockpit-build-tools",
+  "private": true,
+  "dependencies": {
+    "pnpm": "12.26.0",
+    "vite-plus": "1.9.0"
+  },
+  "optionalDependencies": {
+    "node-bin-darwin-arm64": "26.14.0",
+    "node-darwin-x64": "26.14.0",
+    "node-linux-arm64": "26.14.0",
+    "node-linux-x64": "26.14.0",
+    "node-win-arm64": "26.14.0",
+    "node-win-x64": "26.14.0"
+  }
+}

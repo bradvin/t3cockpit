@@ -177,3 +177,131 @@
 +  const preview = useDraftPreview(props);
    const accessibility = resolveSidebarRowAccessibility({
      title: preview,
+--- a/apps/web/src/hooks/useThreadActionMenu.ts
++++ b/apps/web/src/hooks/useThreadActionMenu.ts
+@@ -81,5 +81,5 @@
+   readonly projectCwd: string | null;
+   /** Omitted where no inline title editor is rendered; the rename item is then disabled. */
+-  readonly onStartRename?: (() => void) | undefined;
++  readonly onStartRename?: ((threadRef: ScopedThreadRef) => void) | undefined;
+   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
+   readonly canShareWithGuest: boolean;
+@@ -87,5 +87,5 @@
+   readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
+ }) {
+-  const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest, shortcutLabel } = input;
++  const { projectCwd, onStartRename, onFind, canShareWithGuest, shortcutLabel } = input;
+   const router = useRouter();
+   const projects = useProjects();
+@@ -135,4 +135,7 @@
+   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
+-  const readMenu = (shortcutLabel?: ThreadActionMenuState["shortcutLabel"]) => {
++  const readMenu = (
++    shortcutLabel?: ThreadActionMenuState["shortcutLabel"],
++    threadRef = input.threadRef,
++  ) => {
+     if (threadRef === null) return null;
+     const thread = readThreadShell(threadRef);
+@@ -291,5 +294,5 @@
+           return;
+         case "rename":
+-          onStartRename?.();
++          onStartRename?.(threadRef);
+           return;
+         case "regenerate-title": {
+@@ -416,7 +419,11 @@
+-  const openMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
++  const openMenu = (
++    position: { x: number; y: number },
++    source?: ContextMenuSource,
++    threadRef = input.threadRef,
++  ) => {
+     void (async () => {
+       const api = readLocalApi();
+       if (!api || threadRef === null) return;
+-      const menu = readMenu(shortcutLabel);
++      const menu = readMenu(shortcutLabel, threadRef);
+       if (!menu) {
+         failureToast(
+--- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
++++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+@@ -753,4 +753,4 @@
+ // Mounted only while renaming, so each rename starts uncommitted.
+-function ThreadRenameInput(props: {
++export function ThreadRenameInput(props: {
+   title: string;
+   onTitleChange: (title: string) => void;
+--- a/apps/web/src/components/chat/ChatCanvas.tsx
++++ b/apps/web/src/components/chat/ChatCanvas.tsx
+@@ -54,2 +54,3 @@
+   detailsCardTopInset = 0,
++  standaloneDetails = false,
+   rightPanelOpen,
+@@ -67,2 +68,4 @@
+   detailsCardTopInset?: number;
++  /** Reserve the same lane for a details card outside a thread. */
++  standaloneDetails?: boolean;
+ }) {
+@@ -154,3 +157,3 @@
+     threadRef === null
+-      ? false
++      ? standaloneDetails
+       : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
+--- a/apps/web/src/components/chat/canvasStore.ts
++++ b/apps/web/src/components/chat/canvasStore.ts
+@@ -150,3 +150,3 @@
+   const detailsCard =
+-    threadRef !== null &&
++    (threadRef !== null || detailsCardInlineOpen) &&
+     preferredDetailsCard &&
+--- a/apps/web/src/components/chat/ThreadDetailsCard.tsx
++++ b/apps/web/src/components/chat/ThreadDetailsCard.tsx
+@@ -23,1 +23,28 @@
++export function ThreadDetailsCardFrame({
++  height,
++  onContextMenu,
++  children,
++}: {
++  height?: number | undefined;
++  onContextMenu?: MouseEventHandler<HTMLDivElement> | undefined;
++  children: ReactNode;
++}) {
++  return (
++    <div
++      className={cn(
++        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
++        height === undefined &&
++          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
++      )}
++      style={height !== undefined ? { maxHeight: height } : undefined}
++      onContextMenu={onContextMenu}
++      data-thread-details-card
++    >
++      <ScrollArea scrollFade className="min-h-0">
++        {children}
++      </ScrollArea>
++    </div>
++  );
++}
++
+ export function ThreadDetailsCard({
+@@ -120,16 +147,5 @@
+   const card = (
+-    <div
+-      className={cn(
+-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+-        mode === "popover" &&
+-          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+-      )}
+-      style={placement ? { maxHeight: height } : undefined}
+-      onContextMenu={onContextMenu}
+-      data-thread-details-card
+-    >
+-      <ScrollArea scrollFade className="min-h-0">
+-        <div ref={setContentElement}>{children(density)}</div>
+-      </ScrollArea>
+-    </div>
++    <ThreadDetailsCardFrame height={placement?.height} onContextMenu={onContextMenu}>
++      <div ref={setContentElement}>{children(density)}</div>
++    </ThreadDetailsCardFrame>
+   );

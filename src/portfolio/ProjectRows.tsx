@@ -4,14 +4,20 @@ import { T, useGT } from "gt-react";
 import {
   CheckIcon,
   ChevronRightIcon,
-  GitBranchIcon,
+  ArrowUpRightIcon,
+  CircleDotIcon,
+  FolderIcon,
   MessageSquareIcon,
   MonitorIcon,
 } from "lucide-react";
 import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { Badge } from "~/components/ui/badge";
-import { buildThreadRouteParams } from "~/threadRoutes";
-import { repositoryKey } from "../native/repositories";
+import { ThreadDetailsControl } from "~/components/chat/ThreadDetailsControl";
+import { THREAD_DETAILS_PANEL_ICON_CLASS } from "~/components/chat/threadDetailsPanelStyles";
+import { ActivityRow } from "./ActivityRow";
+import { GitHubIcon } from "~/components/Icons";
+import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
+import { githubRepository, repositoryKey } from "../native/repositories";
 import type { Conversation, Project, ProjectGroup } from "./projects";
 
 const rowClass =
@@ -69,29 +75,6 @@ export function Status({
   }
 }
 
-export function ThreadRow({ thread }: { thread: Conversation }) {
-  return (
-    <Link
-      className={rowClass + " min-h-12"}
-      to="/$environmentId/$threadId"
-      params={buildThreadRouteParams(thread.ref)}
-    >
-      <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1 @min-[600px]:contents">
-        <div className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{thread.title}</div>
-        {thread.branch && (
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground @min-[600px]:order-1 @min-[600px]:w-24">
-            <GitBranchIcon className="size-3 shrink-0" />
-            <span className="truncate">{thread.branch}</span>
-          </div>
-        )}
-      </div>
-      <Status state={thread.status} />
-      <ChevronRightIcon className="order-2 size-4 shrink-0 text-muted-foreground" />
-    </Link>
-  );
-}
-
 export function ProjectRow({ group, duplicate }: { group: ProjectGroup; duplicate: boolean }) {
   const { machine, title, target, copies } = group;
   const { ref } = target;
@@ -126,88 +109,126 @@ export function ProjectRow({ group, duplicate }: { group: ProjectGroup; duplicat
   );
 }
 
-export function Checkouts({ group }: { group: ProjectGroup }) {
+function ambiguous(group: ProjectGroup, copy: Project) {
+  return group.copies.some(
+    (other) =>
+      other !== copy &&
+      other.machine.label === copy.machine.label &&
+      other.details.workspaceRoot === copy.details.workspaceRoot,
+  );
+}
+
+export function CheckoutLocation({ group }: { group: ProjectGroup }) {
   const gt = useGT();
   const { copies, target } = group;
-  const ambiguous = (copy: Project) =>
-    copies.some(
-      (other) =>
-        other !== copy &&
-        other.machine.label === copy.machine.label &&
-        other.details.workspaceRoot === copy.details.workspaceRoot,
-    );
-  const location = (
-    <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-      <MonitorIcon className="size-3.5 shrink-0" />
-      <span className="[overflow-wrap:anywhere]">
-        {target.machine.label} · {target.details.workspaceRoot}
-        {ambiguous(target) && <> · {scopedProjectKey(target.ref)}</>}
-      </span>
-      {target.machine.readOnly && (
-        <Badge variant="secondary">
-          <T>Read only</T>
-        </Badge>
-      )}
-    </span>
-  );
-  if (copies.length === 1) return <div className="mt-1">{location}</div>;
   const attention = copies
     .filter((copy) => copy !== target && copy.attention > 0)
     .map((copy) =>
-      ambiguous(copy)
+      ambiguous(group, copy)
         ? copy.machine.label + " · " + scopedProjectKey(copy.ref)
         : copy.machine.label,
     );
   return (
-    <details className="group">
-      <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm max-sm:min-h-11 [&::-webkit-details-marker]:hidden">
-        {location}
-        <span className="inline-flex items-center gap-1 text-xs">
-          {gt`Environments (${{ count: copies.length }})`}
-          <ChevronRightIcon className="size-4 group-open:rotate-90" />
+    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2">
+        <MonitorIcon aria-hidden className="size-3.5 shrink-0" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {target.machine.label}
+          {ambiguous(group, target) && <> · {scopedProjectKey(target.ref)}</>}
         </span>
-        {attention.length > 0 && (
-          <span className="text-xs text-warning-foreground [overflow-wrap:anywhere]">{gt`Needs attention · ${{ names: attention.join(", ") }}`}</span>
+        {target.machine.readOnly && (
+          <Badge variant="secondary">
+            <T>Read only</T>
+          </Badge>
         )}
-      </summary>
-      <nav aria-label={gt`Environments`} className="divide-y border-t">
-        {copies.map((copy) => {
-          const { ref, machine, details } = copy;
-          const selected = copy === target;
-          return (
-            <Link
-              key={scopedProjectKey(ref)}
-              className={rowClass + (selected ? " bg-accent" : "")}
-              to="/cockpit"
-              search={{ env: ref.environmentId, project: ref.projectId }}
-              aria-current={selected ? "page" : undefined}
-            >
-              <ProjectFavicon project={details} className="size-5 shrink-0" defer />
-              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <div className="flex flex-wrap items-center gap-2 font-medium">
-                  {machine.label}
-                  {machine.readOnly && (
-                    <Badge variant="secondary">
-                      <T>Read only</T>
-                    </Badge>
-                  )}
-                </div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {details.title !== group.title && <>{details.title} · </>}
-                  {details.workspaceRoot}
-                  {ambiguous(copy) && <> · {scopedProjectKey(ref)}</>}
-                </div>
-              </div>
-              <Status state={copy.state} attention={copy.attention} count={copy.threads.length} />
-              {selected ? (
-                <CheckIcon className="size-4 shrink-0" />
-              ) : (
-                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-    </details>
+      </div>
+      <div className="flex items-start gap-2">
+        <FolderIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">{target.details.workspaceRoot}</span>
+      </div>
+      {attention.length > 0 && (
+        <p className="text-xs text-warning-foreground [overflow-wrap:anywhere]">{gt`Needs attention · ${{ names: attention.join(", ") }}`}</p>
+      )}
+    </div>
+  );
+}
+
+export function ProjectLinks({ group }: { group: ProjectGroup }) {
+  const gt = useGT();
+  const { copies, target } = group;
+  const repo = githubRepository(target.details);
+  return (
+    <>
+      {repo &&
+        [
+          { label: repo.label, href: repo.url, Icon: GitHubIcon },
+          { label: gt`Issues`, href: repo.url + "/issues", Icon: CircleDotIcon },
+          {
+            label: gt`Pull requests`,
+            href: repo.url + "/pulls",
+            Icon: PullRequestGlyph.pullRequest,
+          },
+        ].map(({ label, href, Icon }) => (
+          <ThreadDetailsControl
+            key={href}
+            render={<a href={href} target="_blank" rel="noopener noreferrer" />}
+            multiline
+            className="max-sm:min-h-11"
+          >
+            <Icon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+            <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{label}</span>
+            <ArrowUpRightIcon aria-hidden className="ml-auto size-3.5 text-muted-foreground" />
+          </ThreadDetailsControl>
+        ))}
+      <ActivityRow
+        title={gt`Environments`}
+        icon={MonitorIcon}
+        status={copies.length}
+        keepMounted={false}
+      >
+        <nav aria-label={gt`Environments`} className="space-y-1">
+          {copies.map((copy) => {
+            const { ref, machine, details } = copy;
+            const selected = copy === target;
+            return (
+              <ThreadDetailsControl
+                key={scopedProjectKey(ref)}
+                multiline
+                className="whitespace-normal aria-[current=page]:bg-accent"
+                render={
+                  <Link
+                    to="/cockpit"
+                    search={{ env: ref.environmentId, project: ref.projectId }}
+                    aria-current={selected ? "page" : undefined}
+                  />
+                }
+              >
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    {machine.label}
+                    {machine.readOnly && (
+                      <Badge variant="secondary">
+                        <T>Read only</T>
+                      </Badge>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                    {details.title !== group.title && <>{details.title} · </>}
+                    {details.workspaceRoot}
+                    {ambiguous(group, copy) && <> · {scopedProjectKey(ref)}</>}
+                  </span>
+                  <Status
+                    state={copy.state}
+                    attention={copy.attention}
+                    count={copy.threads.length}
+                  />
+                </span>
+                {selected && <CheckIcon aria-hidden className="size-4 shrink-0" />}
+              </ThreadDetailsControl>
+            );
+          })}
+        </nav>
+      </ActivityRow>
+    </>
   );
 }

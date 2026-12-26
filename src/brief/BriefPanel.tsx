@@ -2,7 +2,7 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import * as Schema from "effect/Schema";
 import { copyKey } from "../portfolio/preferences";
 import { PMActions, DraftButton, actionClass } from "../work/Actions";
-import type { Project } from "../portfolio/projects";
+import type { Project, Conversation } from "../portfolio/projects";
 import { Link } from "@tanstack/react-router";
 
 import * as Option from "effect/Option";
@@ -11,13 +11,12 @@ import { ArrowUpRightIcon, ChevronDownIcon, EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import { useEnvironmentThread } from "~/state/threads";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import type { Conversation } from "../portfolio/projects";
+import { isPMCheckIn, NextPMCheckIn, useThreadSchedules } from "./ThreadSchedules";
 import { readBrief, type Brief, type Field } from "./brief";
-import { Popover, PopoverTrigger, PopoverPopup } from "~/components/ui/popover";
-import { Button } from "~/components/ui/button";
+import { Popover, PopoverTrigger, PopoverPopup, PopoverClose } from "~/components/ui/popover";
+import { Button, InlineButton } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import { Status } from "../portfolio/ProjectRows";
-
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function BriefRows({ brief }: { brief: Brief }) {
   const gt = useGT();
@@ -36,22 +35,47 @@ function BriefRows({ brief }: { brief: Brief }) {
         return (
           <div key={name} className="grid grid-cols-[4rem_1fr] gap-2">
             <dt className="font-medium">{labels[name]}</dt>
-            <dd className="min-w-0">
-              <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{field.text}</div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                {field.earlier && (
-                  <span className="text-warning-foreground">
-                    <T>Earlier reply</T>
-                  </span>
-                )}
-                <span>{gt`Turn ${{ number: field.turn }}`}</span>
-                <time dateTime={field.time}>{date.format(new Date(field.time))}</time>
-              </div>
-            </dd>
+            <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{field}</dd>
           </div>
         );
       })}
     </dl>
+  );
+}
+
+function SavedPMBrief({
+  brief,
+  project,
+  source,
+  ignoreProjectFiles,
+  hideCheckInSetup,
+}: {
+  brief: Brief;
+  project: Project;
+  source: Conversation;
+  ignoreProjectFiles: boolean;
+  hideCheckInSetup: boolean;
+}) {
+  const { query, tasks } = useThreadSchedules(project.ref, source.ref.threadId);
+  // Live streams stay pending between updates, even after the initial snapshot.
+  const checkIns = query.isSuccess ? tasks?.filter(isPMCheckIn) : undefined;
+  return (
+    <>
+      {checkIns && checkIns.length > 0 && (
+        <NextPMCheckIn project={project.ref} checkIns={checkIns} />
+      )}
+      <BriefRows brief={brief} />
+      {project.machine.canOperate && (
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <PMActions
+            project={project}
+            source={source}
+            showFiles={!ignoreProjectFiles}
+            showCheckIns={!hideCheckInSetup && checkIns?.length === 0}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -64,7 +88,11 @@ function Unavailable() {
 }
 
 const binding = Schema.NullOr(
-  Schema.Struct({ id: Schema.String, worktree: Schema.NullOr(Schema.String) }),
+  Schema.Struct({
+    id: Schema.String,
+    worktree: Schema.NullOr(Schema.String),
+    externalCheckIns: Schema.optional(Schema.Boolean),
+  }),
 );
 export function useProjectBrief(checkout: Project, threads: readonly Conversation[]) {
   const project = checkout.ref;
@@ -94,9 +122,15 @@ export function BriefPanel({ selection }: { selection: ReturnType<typeof useProj
   const gt = useGT();
   const { checkout, candidates, source, brief, choice, saved, preview, setChoice, setSaved } =
     selection;
+  const [ignoreProjectFiles, setIgnoreProjectFiles] = useLocalStorage(
+    "t3cockpit:ignore-project-files:v1:" + copyKey(checkout),
+    false,
+    Schema.Boolean,
+  );
   const isSaved =
     source && source.ref.threadId === saved?.id && source.briefSource?.worktree === saved?.worktree;
-  if (!checkout.machine.canReadBriefs) return <DraftButton project={checkout} primary />;
+  if (!checkout.machine.canReadBriefs) return <DraftButton pm project={checkout} primary />;
+  const configured = saved && preview === undefined;
   const titles = new Set<string>();
   const duplicates = new Set<string>();
   for (const { title } of candidates) {
@@ -105,10 +139,31 @@ export function BriefPanel({ selection }: { selection: ReturnType<typeof useProj
   }
   return (
     <section className="space-y-3 text-sm" aria-label={gt`PM brief`}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">
-          {saved && preview === undefined ? <T>Project manager</T> : <T>PM brief preview</T>}
-        </h2>
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="shrink-0 font-semibold">
+              {configured ? <T>Project manager</T> : <T>PM brief preview</T>}
+            </h2>
+            {source && brief && (
+              <InlineButton
+                tone="muted"
+                touchTarget="padded"
+                className="min-w-0 shrink underline decoration-muted-foreground/50 hover:decoration-current"
+                render={
+                  <Link
+                    to="/$environmentId/$threadId"
+                    params={buildThreadRouteParams(source.ref)}
+                  />
+                }
+              >
+                <span className="truncate">{source.title}</span>
+                <ArrowUpRightIcon aria-hidden className="size-3.5 shrink-0" />
+              </InlineButton>
+            )}
+          </div>
+          {configured && source && <Status state={source.status} />}
+        </div>
         {saved && (
           <Popover>
             <PopoverTrigger
@@ -121,8 +176,33 @@ export function BriefPanel({ selection }: { selection: ReturnType<typeof useProj
               <p className="py-2 text-xs text-muted-foreground">
                 <T>Saved on this device</T>
               </p>
+              <label className="mb-2 flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox checked={ignoreProjectFiles} onCheckedChange={setIgnoreProjectFiles} />
+                <T>Ignore project files</T>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
+                  checked={saved.externalCheckIns ?? false}
+                  onCheckedChange={(externalCheckIns) => setSaved({ ...saved, externalCheckIns })}
+                />
+                <T>Hide check-in setup button</T>
+              </label>
+              <p className="mt-2 mb-3 text-xs text-muted-foreground">
+                <T>
+                  These settings hide setup buttons. Both actions stay in Ask PM. Files and
+                  schedules are unchanged.
+                </T>
+              </p>
               <div className="flex flex-wrap gap-2">
-                <DraftButton project={checkout} />
+                {candidates.length > 0 && (
+                  <PopoverClose
+                    render={<Button size="compact" variant="outline" />}
+                    onClick={() => setChoice(null)}
+                  >
+                    <T>Change PM</T>
+                  </PopoverClose>
+                )}
+                <DraftButton pm project={checkout} />
                 <button
                   className={actionClass}
                   type="button"
@@ -138,7 +218,7 @@ export function BriefPanel({ selection }: { selection: ReturnType<typeof useProj
           </Popover>
         )}
       </div>
-      {candidates.length > 0 && (
+      {!configured && candidates.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 max-w-full grow basis-44 sm:max-w-xs">
             <select
@@ -183,35 +263,30 @@ export function BriefPanel({ selection }: { selection: ReturnType<typeof useProj
           <T>Back to saved PM</T>
         </button>
       )}
-      {source && brief ? (
+      {source && brief && isSaved ? (
+        <SavedPMBrief
+          key={source.ref.threadId}
+          brief={brief}
+          project={checkout}
+          source={source}
+          ignoreProjectFiles={ignoreProjectFiles}
+          hideCheckInSetup={saved?.externalCheckIns ?? false}
+        />
+      ) : source && brief ? (
         <>
           <BriefRows brief={brief} />
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {!isSaved && (
-              <button
-                type="button"
-                className={actionClass}
-                onClick={() => {
-                  if (choice) {
-                    setSaved(choice);
-                    setChoice(undefined);
-                  }
-                }}
-              >
-                <T>Use as my PM</T>
-              </button>
-            )}
-            <Button
-              render={
-                <Link to="/$environmentId/$threadId" params={buildThreadRouteParams(source.ref)} />
+          <button
+            type="button"
+            className={actionClass}
+            onClick={() => {
+              if (choice) {
+                setSaved(choice);
+                setChoice(undefined);
               }
-              className="max-sm:min-h-11"
-            >
-              <T>Open conversation</T>
-              <ArrowUpRightIcon aria-hidden className="size-3.5" />
-            </Button>
-            {isSaved && <PMActions key={source.ref.threadId} project={checkout} source={source} />}
-          </div>
+            }}
+          >
+            <T>Use as my PM</T>
+          </button>
         </>
       ) : choice ? (
         brief === undefined ? (
@@ -230,7 +305,7 @@ export function BriefPanel({ selection }: { selection: ReturnType<typeof useProj
           )}
         </p>
       )}
-      {!saved && <DraftButton project={checkout} primary={!source} />}
+      {!saved && <DraftButton pm project={checkout} primary={!source} />}
     </section>
   );
 }

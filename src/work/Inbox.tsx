@@ -7,6 +7,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import type { Inventory, Project } from "../portfolio/projects";
 
+import { ActivityRow } from "../portfolio/ActivityRow";
 import { workflowProject } from "./scope";
 export function aboutProject(run: Pick<WorkflowRun, "subject" | "tags">, project: Project) {
   return workflowProject(run, project.ref.environmentId) === project.ref.projectId;
@@ -98,28 +99,13 @@ function EnvironmentRuns({
   label: string;
   project?: Project | undefined;
 }) {
+  const gt = useGT();
   const query = useEnvironmentQuery(
     serverEnvironment.workflowsLive({ environmentId, input: {} }),
     useMessages(),
   );
-  return (
-    <section className="text-xs text-muted-foreground">
-      <Link
-        to="/workflows"
-        search={{ env: environmentId, ...(!project ? { view: "queue" as const } : {}) }}
-        className="flex min-h-11 items-center gap-2 text-sm text-foreground hover:underline"
-      >
-        <WorkflowIcon className="size-4 text-muted-foreground" />
-        {project ? <T>Workflow history</T> : <T>Workflow inbox</T>}
-        <span className="ml-auto truncate text-xs text-muted-foreground">
-          {project
-            ? query.data && !query.error
-              ? query.data.runs.filter((run) => aboutProject(run, project)).length
-              : null
-            : label}
-        </span>
-        <ArrowUpRightIcon className="size-4 text-muted-foreground" />
-      </Link>
+  const rows = (
+    <>
       {query.error ? (
         <p role="status">
           <T>Could not verify workflow runs.</T>
@@ -143,7 +129,43 @@ function EnvironmentRuns({
           )}
         </>
       )}
-    </section>
+    </>
+  );
+  const link = (
+    <Link
+      to="/workflows"
+      search={{ env: environmentId, ...(!project ? { view: "queue" as const } : {}) }}
+      className="flex min-h-9 items-center gap-2 text-foreground hover:underline"
+    >
+      {project ? (
+        <T>Open Workflows</T>
+      ) : (
+        <>
+          <WorkflowIcon className="size-4" />
+          <T>Workflow inbox</T> {label}
+        </>
+      )}
+      <ArrowUpRightIcon className="ml-auto size-4 text-muted-foreground" />
+    </Link>
+  );
+  if (!project)
+    return (
+      <section className="text-xs text-muted-foreground">
+        {link}
+        {rows}
+      </section>
+    );
+  const count = query.data?.runs.filter((run) => aboutProject(run, project)).length;
+  return (
+    <ActivityRow
+      title={gt`Workflow history`}
+      icon={WorkflowIcon}
+      status={query.error ? <T>Could not verify</T> : (count ?? <T>Checking…</T>)}
+    >
+      {count === 0 && !query.error && <T>No recent runs.</T>}
+      {rows}
+      {link}
+    </ActivityRow>
   );
 }
 

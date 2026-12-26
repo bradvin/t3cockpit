@@ -1,5 +1,6 @@
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { inboxItems } from "./inboxItems";
+import { useInboxDrafts } from "./ProjectDrafts";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -12,6 +13,7 @@ import { useCockpit } from "../native/useCockpit";
 import {
   cockpitSearch,
   groupProjects,
+  projectGroupKey,
   type Inventory,
   type Project,
   type ProjectGroup,
@@ -110,8 +112,23 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   const search = cockpitSearch(
     onCockpit ? loc.search : active ? { env: active.environmentId, project: active.projectId } : {},
   );
-  const inboxSelected = onCockpit && !search.list && search.project === undefined;
-  const inboxCount = inventory.ready ? inboxItems(inventory).length : null;
+  const drafts = useInboxDrafts(inventory);
+  const pages = [
+    {
+      label: gt`Inbox`,
+      Icon: InboxIcon,
+      search: {},
+      selected: onCockpit && !search.list && search.project === undefined,
+      count: inventory.ready ? inboxItems(inventory).length + drafts.count : null,
+    },
+    {
+      label: gt`Projects`,
+      Icon: FolderIcon,
+      search: { list: true },
+      selected: onCockpit && search.list,
+      count: inventory.ready ? new Set(inventory.projects.map(projectGroupKey)).size : null,
+    },
+  ] as const;
   const [stars] = useStars();
   const [sort, setSort] = useSidebarSort();
   const starredCopies = new Set(stars);
@@ -154,29 +171,32 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   };
   return (
     <nav aria-label={gt`Cockpit projects`} className="min-w-0 pb-3">
-      <Link
-        to="/cockpit"
-        search={{}}
-        activeOptions={{ exact: true }}
-        className={cn(
-          "mb-2 flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-          inboxSelected &&
-            "bg-info/15 text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
-        )}
-        onClick={() => {
-          if (isMobile) setOpenMobile(false);
-        }}
-      >
-        <InboxIcon aria-hidden className="size-4 shrink-0" />
-        <T>Inbox</T>
-        <span className="ml-auto rounded-full bg-muted px-2 text-xs leading-5 tabular-nums">
-          {inboxCount ?? "…"}
-        </span>
-      </Link>
+      {pages.map(({ label, Icon, search, selected, count }) => (
+        <Link
+          key={label}
+          to="/cockpit"
+          search={search}
+          activeOptions={{ exact: true }}
+          aria-current={selected ? "page" : undefined}
+          className={cn(
+            "flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+            selected && "bg-info/15 text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
+          )}
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+          }}
+        >
+          <Icon aria-hidden className="size-4 shrink-0" />
+          {label}
+          <span className="ml-auto rounded-full bg-muted px-2 text-xs leading-5 tabular-nums">
+            {count ?? "…"}
+          </span>
+        </Link>
+      ))}
       <hr className="m-2 border-sidebar-border" />
       {visible.length > 0 && (
         <div className="mb-1 flex items-center gap-1.5 pr-1 pl-2 text-xs font-medium text-muted-foreground">
-          <T>Projects</T>
+          <T>Starred</T>
           <span className="tabular-nums">{visible.length}</span>
           <SidebarProjectSort
             mode={sort.mode}
@@ -216,22 +236,6 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
         <p className="px-2 py-1 text-xs text-muted-foreground">
           {inventory.ready ? gt`Starred projects are listed here` : gt`Loading projects…`}
         </p>
-      )}
-      {(inventory.ready || visible.length > 0) && (
-        <Link
-          to="/cockpit"
-          search={{ list: true }}
-          onClick={() => {
-            if (isMobile) setOpenMobile(false);
-          }}
-          className={cn(
-            "mt-2 flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-            visible.length ? "text-muted-foreground" : "justify-center border font-medium",
-          )}
-        >
-          <FolderIcon aria-hidden className="size-4 shrink-0" />
-          <T>All projects</T>
-        </Link>
       )}
     </nav>
   );

@@ -18,6 +18,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { InlineQuestion, QuestionPreview } from "../work/InlineQuestion";
 import { inboxItems, type Item } from "./inboxItems";
+import { InboxDrafts, useInboxDrafts } from "./ProjectDrafts";
 import type { Inventory } from "./projects";
 
 function InboxRow({ item }: { item: Item }) {
@@ -137,6 +138,8 @@ function InboxRow({ item }: { item: Item }) {
 
 export function InboxFeed({ inventory }: { inventory: Inventory }) {
   const items = inboxItems(inventory);
+  const drafts = useInboxDrafts(inventory);
+  const count = items.length + drafts.count;
   const attention = items.filter((i) => i.kind !== "unread");
   const unread = items.slice(attention.length);
   const gt = useGT();
@@ -149,7 +152,7 @@ export function InboxFeed({ inventory }: { inventory: Inventory }) {
         <h1 className="text-xl font-semibold tracking-tight">
           <T>Inbox</T>
         </h1>
-        {inventory.ready && <Badge variant="secondary">{items.length}</Badge>}
+        {inventory.ready && <Badge variant="secondary">{count}</Badge>}
         <Link
           to="/cockpit"
           search={{ list: true }}
@@ -174,14 +177,14 @@ export function InboxFeed({ inventory }: { inventory: Inventory }) {
       ))}
       {inventory.ready &&
         inventory.projects.some((p) => p.machine.state === "live") &&
-        !items.length &&
+        !count &&
         !missing.length && (
           <div
             className="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground"
             role="status"
           >
             <InboxIcon className="size-7" />
-            <T>No pending items or unread replies in connected projects.</T>
+            <T>No pending items, unread replies or drafts in connected projects.</T>
           </div>
         )}
       {[
@@ -213,6 +216,7 @@ export function InboxFeed({ inventory }: { inventory: Inventory }) {
             </section>
           ),
       )}
+      <InboxDrafts drafts={drafts} />
     </>
   );
 }

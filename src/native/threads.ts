@@ -22,7 +22,23 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
-import type { Conversation } from "../portfolio/projects";
+import type { Conversation, DraftThread } from "../portfolio/projects";
+
+// A snoozed or settled conversation can still have an unsent reply.
+export function draftTargets(threads: readonly EnvironmentThreadShell[]): DraftThread[] {
+  return threads.flatMap((thread) =>
+    thread.deletedAt != null || thread.archivedAt != null
+      ? []
+      : [
+          {
+            project: scopeProjectRef(thread.environmentId, thread.projectId),
+            ref: scopeThreadRef(thread.environmentId, thread.id),
+            title: thread.title,
+            branch: thread.branch,
+          },
+        ],
+  );
+}
 
 // A pin, title or matching repository never grants a thread a PM role.
 export function isBriefSource(thread: OrchestrationV2AppThread | OrchestrationV2ThreadShell) {

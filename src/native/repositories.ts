@@ -24,3 +24,18 @@ export function describeGroup(members: readonly ProjectDetails[]) {
     members,
   });
 }
+
+// Use the checkout's own origin even when T3 resolves a fork's upstream for reviews.
+// A remote URL can be SSH or contain credentials. Only link normalized repository names.
+export function githubRepository(project: ProjectDetails) {
+  const identity = project.repositoryIdentity;
+  if (!identity) return null;
+  const key = repositoryGroupingKeyOf(identity);
+  const match = /^([a-z0-9.-]+)\/([\w.-]+)\/([\w.-]+)$/i.exec(key);
+  if (!match) return null;
+  const [, host, owner, name] = match;
+  if (host?.toLowerCase() !== "github.com" && (identity.origin || identity.provider !== "github"))
+    return null;
+  if ([owner, name].some((part) => part === "." || part === "..")) return null;
+  return { label: owner + "/" + name, url: "https://" + key };
+}

@@ -90,10 +90,15 @@ export type ProjectGroup = {
   threadCount: number;
 };
 
+export type DraftThread = Pick<Conversation, "ref" | "title" | "branch"> & {
+  project: ScopedProjectRef;
+};
+
 export type Inventory = {
   ready: boolean;
   machines: ReadonlyMap<string, Machine>;
   projects: readonly Project[];
+  draftTargets?: readonly DraftThread[];
   workflows?: readonly {
     environmentId: EnvironmentId;
     result: { _tag: "Initial" | "Failure" } | { _tag: "Success"; value: WorkflowRunsSnapshot };
@@ -160,6 +165,11 @@ function matches({ ref }: Project, search: CockpitSearch) {
   return ref.environmentId === search.env && ref.projectId === search.project;
 }
 
+export function projectGroupKey(project: Project) {
+  const repository = repositoryKey(project.details);
+  return repository ? "repo:" + repository : "project:" + projectKey(project.ref);
+}
+
 export function groupProjects(
   projects: readonly Project[],
   search: CockpitSearch,
@@ -169,8 +179,7 @@ export function groupProjects(
   const members = new Map<string, Project[]>();
   let hiddenAttention = 0;
   for (const project of projects) {
-    const repository = repositoryKey(project.details);
-    const key = repository ? "repo:" + repository : "project:" + projectKey(project.ref);
+    const key = projectGroupKey(project);
     const copies = members.get(key);
     if (copies) copies.push(project);
     else members.set(key, [project]);
