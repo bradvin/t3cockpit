@@ -102,3 +102,82 @@
 +    );
 +  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 +);
+--- a/apps/web/src/components/ChatView.browser.test.tsx
++++ b/apps/web/src/components/ChatView.browser.test.tsx
+@@ -1 +1,4 @@
++import "~/index.css";
++import { makeThreadProjectionFixture } from "~/test-fixtures";
++import type { OrchestrationV2ThreadLaunchInput } from "@t3tools/contracts";
+ import { createMemoryHistory } from "@tanstack/react-router";
+@@ -110,3 +113,71 @@
+ }));
+
++it("Cockpit PM waits for an accepted first message across retries", async () => {
++  using _environment = installFakeEnvironment([]);
++  __setClientSettingsForTests({
++    ...DEFAULT_CLIENT_SETTINGS,
++    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
++  });
++  const key =
++    "t3cockpit:pm:v1:" + JSON.stringify([ENVIRONMENT_ID, PROJECT_ID, "/workspace/render", null]);
++  const router = getRouter(
++    createMemoryHistory({
++      initialEntries: [`/cockpit?env=${ENVIRONMENT_ID}&project=${PROJECT_ID}`],
++    }),
++  );
++  await router.load();
++  await using _app = await render(<AppRoot router={router} />, { router: false });
++  await page.getByRole("button", { name: "Setup PM" }).click();
++  await page.getByRole("button", { name: "Draft new PM" }).click();
++  const editor = page.getByTestId("composer-editor");
++  await expect.element(editor).toBeVisible();
++  const expectPrompt = () =>
++    vi.waitFor(() => expect(editor.element().textContent).toContain("Be my project manager"));
++  await expectPrompt();
++  expect(localStorage.getItem(key)).toBeNull();
++
++  const launches: OrchestrationV2ThreadLaunchInput[] = [];
++  const accepted = Promise.withResolvers<void>();
++  using _launch = answerRpc(
++    ORCHESTRATION_V2_WS_METHODS.launchThread,
++    (request: OrchestrationV2ThreadLaunchInput) => {
++      launches.push(request);
++      if (launches.length === 1) return Effect.fail(new LaunchRefused());
++      const projection = makeThreadProjectionFixture();
++      const { threadId, projectId } = request;
++      const thread = {
++        ...projection.thread,
++        id: threadId,
++        projectId,
++        lineage: { ...projection.thread.lineage, rootThreadId: threadId },
++        worktreePath: "/worktrees/pm",
++      };
++      return Effect.promise(() => accepted.promise).pipe(
++        Effect.as({
++          threadId,
++          resumed: false,
++          projection: { ...projection, thread },
++        }),
++      );
++    },
++  );
++  await editor.click();
++  await userEvent.keyboard("{Enter}");
++  await vi.waitFor(() => expect(launches).toHaveLength(1));
++  await expectPrompt();
++  expect(localStorage.getItem(key)).toBeNull();
++  await editor.click();
++  await userEvent.keyboard("{Enter}");
++  await vi.waitFor(() => expect(launches).toHaveLength(2));
++  expect(localStorage.getItem(key)).toBeNull();
++  accepted.resolve();
++  await vi.waitFor(() =>
++    expect(JSON.parse(localStorage.getItem(key) ?? "null")).toEqual({
++      id: launches[1]!.threadId,
++      worktree: "/worktrees/pm",
++    }),
++  );
++  localStorage.removeItem(key);
++});
++
+ it("a new draft does not load its reserved thread before the server lists it", async () => {

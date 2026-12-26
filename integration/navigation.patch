@@ -44,14 +44,30 @@
    );
 --- a/apps/web/src/hooks/useHandleNewThread.ts
 +++ b/apps/web/src/hooks/useHandleNewThread.ts
-@@ -115,4 +115,6 @@
+@@ -20,4 +20,5 @@
+   useComposerDraftStore,
+ } from "../composerDraftStore";
++import { preparePMDraft } from "../cockpit/brief/pmBinding";
+ import { newDraftId, newThreadId } from "../lib/utils";
+ import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
+@@ -115,4 +116,7 @@
        /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
        prompt?: string;
 +      /** Keep an explicitly selected checkout independent of repo-wide drafts. */
 +      exactCheckout?: boolean;
++      cockpitPM?: boolean;
        /**
         * Opens the project's draft for this thread group, which joins the group when sent. It is
-@@ -267,7 +269,8 @@
+@@ -141,6 +145,7 @@
+     // Never over text the user wrote: a draft can gain some while this awaits.
+     const seedPrompt = (draftId: DraftId) => {
++      if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
++      if (project) preparePMDraft(project, draftId, options?.cockpitPM === true);
+       if (options?.prompt === undefined) return;
+-      if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
+       setPrompt(draftId, options.prompt);
+     };
+@@ -267,7 +272,8 @@
        return { envMode, applyProjectFile };
      };
 -    const logicalProjectKey = project
@@ -63,7 +79,7 @@
 +        : scopedProjectKey(projectRef);
      const hasBranchOption = options?.branch !== undefined;
      const hasWorktreePathOption = options?.worktreePath !== undefined;
-@@ -291,4 +294,7 @@
+@@ -291,4 +297,7 @@
      const emptyStoredDraftThread =
        reusableStoredDraftThread &&
 +      (!options?.exactCheckout ||
@@ -71,19 +87,19 @@
 +          reusableStoredDraftThread.environmentId === projectRef.environmentId)) &&
        !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
          ? reusableStoredDraftThread
-@@ -324,4 +330,5 @@
+@@ -324,4 +333,5 @@
            setDraftThreadContext(emptyStoredDraftThread.draftId, {
              ...workspaceContext,
 +            ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
              ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
              ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
-@@ -350,4 +357,5 @@
+@@ -350,4 +360,5 @@
              threadId: emptyStoredDraftThread.threadId,
              ...workspaceContext,
 +            ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
              ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
              ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
-@@ -418,4 +426,5 @@
+@@ -418,4 +429,5 @@
          threadId,
          createdAt,
 +        ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
@@ -305,3 +321,24 @@
 +      <div ref={setContentElement}>{children(density)}</div>
 +    </ThreadDetailsCardFrame>
    );
+--- a/apps/web/src/components/chat/useComposerSend.ts
++++ b/apps/web/src/components/chat/useComposerSend.ts
+@@ -76,4 +76,5 @@
+ import { newMessageId, newThreadId } from "~/lib/utils";
+ import { planAdvanceToNextThread } from "../../advanceToNextThread";
++import { assignSentPM } from "../../cockpit/brief/pmBinding";
+ import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+ import { readPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
+@@ -1710,4 +1711,12 @@
+       } else {
+         turnStartSucceeded = true;
++        if (sentDraftThreadRef && draftId && "projection" in startResult.value) {
++          assignSentPM(
++            activeProject,
++            draftId,
++            sentDraftThreadRef,
++            startResult.value.projection.thread,
++          );
++        }
+         if (isSkillReloadCommand(trimmed)) {
+           void refreshProviders({

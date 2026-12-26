@@ -43,8 +43,8 @@ Workflow questions link directly to the run in T3. Project history shows runs as
 
 ## Work with a PM
 
-1. Select a checkout and choose a top-level conversation in **PM brief preview**. To start fresh, use **Draft new PM**, check the environment, model and permissions in T3, then send the draft yourself.
-2. Choose **Use as my PM** to remember a conversation on this device. Open **PM settings** (•••) beside **Project manager** to choose **Change PM**, **Draft new PM** or **Forget PM**. These shortcuts don’t change T3 pins, shared PM assignments or schedules.
+1. Select a checkout and choose **Setup PM**. Choose **Existing thread** to preview a top-level conversation. To start fresh, choose **New thread** and **Draft new PM**. Check the environment, model and permissions in T3. When you send the draft, Cockpit automatically saves the new thread as your PM on this device.
+2. For an existing thread, choose **Use as my PM** to remember it on this device. Open **PM settings** (•••) beside **Project manager** to choose **Change PM**, **Draft new PM** or **Forget PM**. A new PM draft replaces the current PM only when you send it. These shortcuts don’t change T3 pins, shared PM assignments or schedules.
 3. The brief shows **Next**, **Goal** and **Watch** when available from labeled lines in completed replies. Select the thread name beside **Project manager** to open the conversation. A brief cannot establish approval or completion.
 4. **Ask PM** sends the selected question to your PM immediately. The two setup shortcuts work the same way. If the PM is busy, Cockpit opens the thread with an unsent draft. If a draft is already there, Cockpit keeps it and leaves the new question unsent.
 5. **Set up project files** disappears when the PM’s checkout contains `.project/overview.md`, `.project/goals.md` and `.project/rules.md`. Choose **Ignore project files** in **PM settings** to skip this check and hide the button for this checkout on this device, even if you change PM threads.
@@ -52,9 +52,11 @@ Workflow questions link directly to the run in T3. Project history shows runs as
 
 Both setup actions remain available under **Ask PM → Setup**. They ask for proposals and leave file and schedule changes for review. Changing these preferences leaves files and schedules untouched.
 
-**Set up check-ins** asks the PM to propose a routine that advances one step of approved work per run. Review the scope and permitted actions before enabling it. A run might edit local files and run tests, answer a question using an earlier decision or follow up on stalled work. It should verify the result and leave the next step for the following run. **Check progress** remains a status request.
+**Set up check-ins** asks the PM to propose a schedule and a [recurring prompt](../src/work/pm-check-in.txt) for review. Once you agree on the plan and limits, the PM can act without asking again. Each check-in verifies results, then tries to unblock work, resume a stalled task or start the highest-priority ready task, in that order. If a task needs your decision, the PM can advance independent work.
 
-Check-ins run the saved prompt with the thread’s permissions. Review existing routines individually. Updating Cockpit leaves their prompts unchanged.
+The PM reuses a suitable work thread or starts one, keeping one active by default. Investigation, implementation, testing and review stay there. The worker resolves routine issues and returns evidence or a specific blocker. The PM reports **Goal**, **Next** and **Watch** in three lines with relevant thread links, aiming for under 75 words. **Check progress** only requests a status report.
+
+**Existing check-ins** keep their saved prompt and permissions after a Cockpit update. Use **Ask PM → Setup → Set up check-ins** to propose an update in place, or select **Next check-in** to edit the prompt in T3. Keep the project's agreed limits and avoid creating a second schedule.
 
 **Tracked work** saves a brief or issue URL. Use **Draft thread** to open the brief in T3, or tick it off and reopen or remove it later. Tracking alone starts no work. Stars, tracked work and PM shortcuts live in local storage. Keep secrets out of briefs.
 

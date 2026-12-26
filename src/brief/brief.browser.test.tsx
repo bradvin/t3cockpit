@@ -169,6 +169,46 @@ function panel(
   );
 }
 
+async function previewPM() {
+  await page.getByRole("button", { name: "Setup PM" }).click();
+  const dialog = page.getByRole("dialog", { name: "Set up your project manager" });
+  await dialog.getByRole("radio", { name: "Existing thread" }).click();
+  await dialog.getByRole("combobox", { name: "Brief source" }).selectOptions(thread.id);
+  return dialog;
+}
+
+async function savePM() {
+  const dialog = await previewPM();
+  await dialog.getByRole("button", { name: "Use as my PM" }).click();
+}
+
+it("keeps setup in the dialog and discards the preview on cancellation", async () => {
+  await using screen = await render(panel());
+  const setup = screen.getByRole("button", { name: "Setup PM" });
+  expect(screen.container.textContent).not.toMatch(/PM brief preview|Draft new PM/);
+  expect(screen.getByRole("combobox").elements()).toHaveLength(0);
+  const dialog = await previewPM();
+  await expect.element(dialog.getByText("Test payments")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(setup).toBeVisible();
+  await setup.click();
+  await expect.element(dialog.getByRole("radio", { name: "New thread" })).toBeChecked();
+  expect(dialog.getByRole("combobox").elements()).toHaveLength(0);
+  await dialog.getByRole("radio", { name: "Existing thread" }).click();
+  await expect.element(dialog.getByRole("combobox")).toHaveValue("");
+  await expect.element(dialog.getByRole("button", { name: "Use as my PM" })).toBeDisabled();
+});
+
+it("offers a new PM draft when there are no eligible threads", async () => {
+  await using screen = await render(panel("live", false));
+  await screen.getByRole("button", { name: "Setup PM" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "Existing thread" }).click();
+  await expect.element(dialog.getByText(/No open top-level threads/)).toBeVisible();
+  await dialog.getByRole("radio", { name: "New thread" }).click();
+  await expect.element(dialog.getByRole("button", { name: "Draft new PM" })).toBeVisible();
+});
+
 it("labels Cockpit even outside the dashboard and navigates without a hover", async () => {
   await using screen = await render(
     <SidebarProvider>
@@ -192,7 +232,7 @@ it("shows only native tasks for the selected thread and hands off to the exact T
   await using screen = await render(panel());
   await expect.element(screen.getByText("2 failed")).toBeVisible();
   await expect.element(screen.getByText(task.title)).not.toBeVisible();
-  await screen.getByRole("combobox").selectOptions(thread.id);
+  await savePM();
   const schedulesView = screen.getByRole("region", { name: "T3 schedules" });
   await expect.element(schedulesView.getByText("1 failed")).toBeVisible();
   await expect.element(schedulesView.getByRole("button")).toHaveAttribute("aria-expanded", "false");
@@ -204,6 +244,8 @@ it("shows only native tasks for the selected thread and hands off to the exact T
   );
   expect(schedulesView.getByRole("button").elements()).toHaveLength(1);
   await schedulesView.getByRole("link", { name: task.title }).click();
+  await screen.getByRole("button", { name: "PM settings" }).click();
+  await page.getByRole("button", { name: "Forget PM" }).click();
   await vi.waitFor(() =>
     expect(screen.router!.state.location.pathname).toBe("/settings/scheduled-tasks"),
   );
@@ -242,14 +284,13 @@ it("never substitutes tasks from another machine, or treats a failed schedule re
 it("only opens a selected brief, keeps older values without metadata, retires superseded risks and links to its source", async () => {
   await using screen = await render(panel());
   expect(screen.container.textContent).not.toContain("Test payments");
-  await screen.getByRole("combobox", { name: "Brief source" }).selectOptions(thread.id);
-  await expect.element(screen.getByText("Test payments")).toBeVisible();
-  await expect.element(screen.getByText("Improve checkout")).toBeVisible();
-  const panelView = screen.getByRole("region", { name: "PM brief" });
+  const panelView = await previewPM();
+  await expect.element(panelView.getByText("Test payments")).toBeVisible();
+  await expect.element(panelView.getByText("Improve checkout")).toBeVisible();
   expect(panelView.element().textContent).not.toMatch(/Turn [12]|Earlier reply|Open conversation/);
   expect(panelView.element().querySelector("time")).toBeNull();
-  expect(screen.container.textContent).not.toMatch(/No recent update|Watch/);
-  expect(screen.container.textContent).not.toContain("Old risk");
+  expect(panelView.element().textContent).not.toMatch(/No recent update|Watch/);
+  expect(panelView.element().textContent).not.toContain("Old risk");
   await panelView.getByRole("link", { name: source.title }).click();
   await vi.waitFor(() =>
     expect(screen.router!.state.location.pathname).toBe("/laptop/thread-test"),
@@ -258,26 +299,24 @@ it("only opens a selected brief, keeps older values without metadata, retires su
 
 it("hides cached or removed detail instead of substituting another source", async () => {
   await using screen = await render(panel("cached"));
-  await screen.getByRole("combobox").selectOptions(thread.id);
-  await expect.element(screen.getByText("Loading brief…")).toBeVisible();
-  expect(screen.container.textContent).not.toContain("Test payments");
+  const panelView = await previewPM();
+  await expect.element(panelView.getByText("Loading brief…")).toBeVisible();
+  expect(panelView.element().textContent).not.toContain("Test payments");
   await screen.rerender(panel("live", false));
-  await expect.element(screen.getByText(/Brief unavailable/)).toBeVisible();
-  expect(
-    screen.getByRole("region", { name: "PM brief" }).getByRole("link").elements(),
-  ).toHaveLength(0);
+  await expect.element(panelView.getByText(/Brief unavailable/)).toBeVisible();
+  expect(panelView.getByRole("link").elements()).toHaveLength(0);
+  await expect.element(panelView.getByRole("button", { name: "Use as my PM" })).toBeDisabled();
 });
 
 it("clears a selected brief if the project root changes under the same ID", async () => {
   await using screen = await render(panel());
-  await screen.getByRole("combobox").selectOptions(thread.id);
-  await expect.element(screen.getByText("Test payments")).toBeVisible();
+  const panelView = await previewPM();
+  await expect.element(panelView.getByText("Test payments")).toBeVisible();
   await screen.rerender(panel("live", true, "/another"));
   await expect.element(screen.getByText(/another/)).toBeVisible();
   expect(screen.container.textContent).not.toContain("Test payments");
-  expect(
-    screen.getByRole("region", { name: "PM brief" }).getByRole("link").elements(),
-  ).toHaveLength(0);
+  expect(panelView.elements()).toHaveLength(0);
+  await expect.element(screen.getByRole("button", { name: "Setup PM" })).toBeVisible();
 });
 
 it("rejects a changed environment, project, checkout, thread or lineage", () => {
@@ -338,8 +377,7 @@ it("does not present quoted, inherited, in-flight or failed work as an update", 
 
 it("keeps a PM shortcut on one checkout and never selects a replacement implicitly", async () => {
   await using screen = await render(panel());
-  await screen.getByRole("combobox").selectOptions(thread.id);
-  await screen.getByRole("button", { name: "Use as my PM" }).click();
+  await savePM();
   await expect.element(screen.getByRole("button", { name: "PM settings" })).toBeVisible();
   const pm = screen.getByRole("region", { name: "PM brief" });
   const heading = pm
@@ -452,8 +490,7 @@ it("ignores disabled, blocked, one-off and new-thread tasks for PM check-ins", (
 
 it("hides the scheduled check-in shortcut independently and keeps both menu entries", async () => {
   await using screen = await render(panel());
-  await screen.getByRole("combobox").selectOptions(thread.id);
-  await screen.getByRole("button", { name: "Use as my PM" }).click();
+  await savePM();
   const files = screen.getByRole("button", { name: "Set up project files" });
   const checkIns = screen.getByRole("button", { name: "Set up check-ins" });
   await expect.element(files).toBeVisible();
@@ -486,10 +523,6 @@ it("hides the scheduled check-in shortcut independently and keeps both menu entr
 
 it("remembers ignored files per checkout, keeps setup in Ask PM and leaves schedules alone", async () => {
   await using screen = await render(panel());
-  const savePM = async () => {
-    await screen.getByRole("combobox").selectOptions(thread.id);
-    await screen.getByRole("button", { name: "Use as my PM" }).click();
-  };
   const settings = screen.getByRole("button", { name: "PM settings" });
   const ignore = page.getByRole("checkbox", { name: "Ignore project files" });
   const files = screen.getByRole("button", { name: "Set up project files" });
@@ -524,11 +557,11 @@ it("shows setup actions only for the saved PM and keeps Ask PM accessible on a s
   await page.viewport(390, 640);
   try {
     await using screen = await render(panel("live", true, "/shop", false));
-    await screen.getByRole("combobox").selectOptions(thread.id);
-    expect(screen.container.textContent).not.toMatch(
+    const dialog = await previewPM();
+    expect(dialog.element().textContent).not.toMatch(
       /Ask PM|Set up project files|Set up check-ins/,
     );
-    await screen.getByRole("button", { name: "Use as my PM" }).click();
+    await dialog.getByRole("button", { name: "Use as my PM" }).click();
     expect(screen.container.textContent).not.toContain("Next check-in");
     for (const name of ["Set up project files", "Set up check-ins"]) {
       const button = screen.getByRole("button", { name });

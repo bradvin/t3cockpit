@@ -1,5 +1,5 @@
 import type { OrchestrationV2ThreadProjection, ScopedProjectRef } from "@t3tools/contracts";
-import { isBriefSource } from "../native/threads";
+import { isBriefSource } from "../native/briefSource";
 import type { Conversation } from "../portfolio/projects";
 
 export type Field = "goal" | "next" | "watch";

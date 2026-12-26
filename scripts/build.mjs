@@ -157,6 +157,16 @@ function main() {
         "src/threadRoutes.test.ts",
         "src/components/sidebar/mainAppLocation.browser.test.tsx",
       );
+      run(
+        web,
+        "node",
+        vp,
+        "test",
+        "run",
+        "src/components/ChatView.browser.test.tsx",
+        "-t",
+        "Cockpit PM",
+      );
       run(build, "node", vp, "run", "check");
     }
 
