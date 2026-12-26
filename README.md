@@ -6,7 +6,9 @@ A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) deskto
 
 Cockpit opens to **Inbox** across connected projects. **Needs attention** collects pending questions, approvals, paused workflows and failures. **Unread replies** uses T3’s own visit history. Each row identifies the project and machine when known. Opening the inbox alone sends nothing. Offline machines and incomplete workflow results are flagged separately.
 
-Choose **Answer** on a thread question to select options or type a reply, then **Send answer** to submit it to T3. This can resume the agent. Closing the panel keeps your answer while the item stays on this page. Navigating away discards unsent inline answers. If submission is uncertain, check the conversation before trying again.
+For thread questions, **Last response** previews the most recent assistant message before the question, when available in the loaded history. Choose **Answer** to see the context above the form. Use **Show full response** for longer messages.
+
+Select options or type a reply, then choose **Send answer** to submit it to T3. This can resume the agent. Closing the panel keeps your answer while the item stays on this page. Navigating away discards unsent inline answers. If submission is uncertain, check the conversation before trying again.
 
 Use the row link for attachments, existing T3 drafts, child requests, multiple pending requests or questions that cannot be answered here. Permissions and workflow decisions open in their native T3 views.
 

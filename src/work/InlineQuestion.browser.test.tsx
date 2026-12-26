@@ -4,6 +4,8 @@ import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/th
 import {
   EnvironmentId,
   NodeId,
+  ThreadId,
+  type OrchestrationV2ProjectedTurnItem,
   RuntimeRequestId,
   TurnItemId,
   type OrchestrationV2ThreadProjection,
@@ -12,6 +14,8 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import * as Option from "effect/Option";
 import { makeThreadProjectionFixture } from "~/test-fixtures";
 import { render } from "../../../test/render";
+import { threadWithHistory } from "../../../test/fakeEnvironment";
+import { responseBeforeQuestion } from "./QuestionContext";
 import { indexProjects } from "../portfolio/projects";
 import { AnswerForm, currentQuestion } from "./InlineQuestion";
 
@@ -100,10 +104,81 @@ const projection: OrchestrationV2ThreadProjection = {
     },
   ],
 };
+const { items } = threadWithHistory(base.thread.id, 2);
+const assistant = items.find((item) => item.type === "assistant_message")!;
+const requestItem = projection.turnItems[0]!;
+function visible(
+  item: OrchestrationV2ProjectedTurnItem["item"],
+  position: number,
+): OrchestrationV2ProjectedTurnItem {
+  return {
+    item,
+    position,
+    visibility: "local",
+    sourceThreadId: item.threadId,
+    sourceItemId: item.id,
+  };
+}
+const explanation =
+  "The draft currently mixes setup instructions with day-to-day monitoring. I can focus the opening on one audience.";
+const lastLine = "I recommend starting with operators.";
+const reply = {
+  ...assistant,
+  phase: "commentary" as const,
+  text: explanation + "\n\n" + "More background on the two roles. ".repeat(20) + lastLine,
+};
+const withContext = {
+  ...projection,
+  visibleTurnItems: [visible(reply, 1), visible(requestItem, 2)],
+};
+
+it("selects visible assistant text before this question, even when later messages arrive", () => {
+  const prior = visible({ ...assistant, text: "Earlier answer" }, 0);
+  const rows = [
+    visible(requestItem, 5),
+    visible({ ...assistant, text: "Sent after the question" }, 6),
+    visible(reply, 1),
+    prior,
+    visible({ ...assistant, streaming: true, text: "In progress" }, 2),
+    visible({ ...assistant, threadId: ThreadId.make("elsewhere"), text: "Different thread" }, 3),
+    { ...visible(assistant, 4), visibility: "inherited" as const },
+  ];
+  expect(responseBeforeQuestion({ ...projection, visibleTurnItems: rows }, requestId)).toBe(
+    reply.text,
+  );
+  expect(responseBeforeQuestion(withContext, RuntimeRequestId.make("unrelated"))).toBeNull();
+  expect(
+    responseBeforeQuestion(
+      { ...projection, visibleTurnItems: [visible(requestItem, 1)] },
+      requestId,
+    ),
+  ).toBeNull();
+});
+it("uses the matching message when T3 omits the body from the timeline", () => {
+  const stub = { ...reply, text: "", textOmitted: true as const };
+  const data = { ...projection, visibleTurnItems: [visible(stub, 1), visible(requestItem, 2)] };
+  const message = {
+    id: stub.messageId,
+    threadId: base.thread.id,
+    role: "assistant" as const,
+    nodeId,
+    runId: stub.runId,
+    createdBy: "agent" as const,
+    creationSource: "mcp" as const,
+    createdAt: now,
+    updatedAt: now,
+    attachments: [],
+    text: explanation,
+    streaming: false,
+  };
+  expect(responseBeforeQuestion(data, requestId)).toBeNull();
+  expect(responseBeforeQuestion({ ...data, messages: [message] }, requestId)).toBe(explanation);
+});
+
 const live = {
   ...EMPTY_ENVIRONMENT_THREAD_STATE,
   status: "live" as const,
-  data: Option.some(projection),
+  data: Option.some(withContext),
 };
 const question = currentQuestion(live, project, thread)!;
 
@@ -228,8 +303,14 @@ it("previews a live request in the inbox and keeps an unsent answer through coll
   await expect
     .element(screen.getByText("Who should the introduction be written for?"))
     .toBeVisible();
+  await expect.element(screen.getByText(/The draft currently mixes/)).toBeVisible();
   await screen.getByRole("button", { name: "Answer" }).click();
   await screen.getByRole("radio", { name: /Operators/ }).click();
+  await expect.element(screen.getByText(/I recommend starting with operators/)).toBeVisible();
+  await screen.getByRole("button", { name: "Show full response" }).click();
+  await expect.element(screen.getByText(/I recommend starting with operators/)).toBeVisible();
+  await screen.getByRole("button", { name: "Show less" }).click();
+  await expect.element(screen.getByRole("radio", { name: /Operators/ })).toBeChecked();
   await screen.getByRole("button", { name: "Close" }).click();
   await screen.getByRole("button", { name: "Answer" }).click();
   await expect.element(screen.getByRole("radio", { name: /Operators/ })).toBeChecked();

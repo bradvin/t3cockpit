@@ -38,6 +38,7 @@ import {
 } from "~/questionAttachments";
 import type { Conversation, Project } from "../portfolio/projects";
 import { matchesCheckout } from "./Actions";
+import { QuestionContext } from "./QuestionContext";
 import { Button } from "~/components/ui/button";
 
 // A thread row can also represent a child request or guest message. Only a native,
@@ -220,12 +221,22 @@ export function AnswerForm({
 
 export function QuestionPreview({ project, thread }: { project: Project; thread: Conversation }) {
   const state = useEnvironmentThread(thread.ref.environmentId, thread.ref.threadId);
-  const text = currentQuestion(state, project, thread)?.questions[0]?.question;
-  return text ? (
-    <div className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-      {text}
-    </div>
-  ) : null;
+  const input = currentQuestion(state, project, thread);
+  if (!input) return null;
+  return (
+    <>
+      <QuestionContext
+        compact
+        state={state}
+        requestId={input.requestId}
+        project={project}
+        thread={thread}
+      />
+      <div className="mt-1 line-clamp-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
+        {input.questions[0]?.question}
+      </div>
+    </>
+  );
 }
 
 export function InlineQuestion({ project, thread }: { project: Project; thread: Conversation }) {
@@ -271,6 +282,15 @@ export function InlineQuestion({ project, thread }: { project: Project; thread: 
   };
   return (
     <div className="mb-3 rounded-lg border bg-muted/30 p-3 text-sm sm:ml-10 sm:mr-3">
+      {input && (
+        <QuestionContext
+          key={input.requestId}
+          state={state}
+          requestId={input.requestId}
+          project={project}
+          thread={thread}
+        />
+      )}
       {input && !hasDraft(thread, input) ? (
         <AnswerForm key={JSON.stringify(input)} input={input} send={send} />
       ) : state.status === "empty" && Option.isNone(state.error) ? (
