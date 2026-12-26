@@ -3,6 +3,8 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { readEnvironmentScope } from "~/state/session";
 import { readThreadShell, readProject } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { isBriefSource } from "../native/threads";
@@ -34,19 +36,29 @@ const prompts = {
   check:
     "Check progress against approved outcomes across this project. Report ON TRACK, NEEDS INPUT or DONE with evidence. Read only. Do not contact other threads or answer a request.",
 };
+function currentCheckout(project: Project) {
+  const current = readProject(project.ref);
+  return (
+    current &&
+    !current.archivedAt &&
+    project.machine.canOperate &&
+    project.machine.state === "live" &&
+    readEnvironmentScope(project.ref.environmentId, AuthOrchestrationOperateScope) &&
+    copyKey({ ...project, details: current }) === copyKey(project)
+  );
+}
+
 export function offerPrompt(thread: Conversation, project: Project, prompt: string) {
   const live = readThreadShell(thread.ref);
   if (
     !live ||
     !thread.briefSource ||
-    !project.machine.canOperate ||
-    project.machine.state !== "live" ||
+    !currentCheckout(project) ||
     thread.ref.environmentId !== project.ref.environmentId ||
     live.projectId !== project.ref.projectId ||
     live.worktreePath !== thread.briefSource.worktree ||
     live.source.latestRunId !== thread.briefSource.latest ||
-    !isBriefSource(live.source) ||
-    readProject(project.ref)?.workspaceRoot !== project.details.workspaceRoot
+    !isBriefSource(live.source)
   )
     return false;
   const drafts = useComposerDraftStore.getState();
@@ -119,13 +131,7 @@ export function DraftButton({ project, brief }: { project: Project; brief?: stri
         onClick={async () => {
           setBusy(true);
           try {
-            const current = readProject(project.ref);
-            if (
-              !current ||
-              current.archivedAt ||
-              copyKey({ ...project, details: current }) !== copyKey(project)
-            )
-              throw Error();
+            if (!currentCheckout(project)) throw Error();
             const result = await create(project.ref, {
               envMode: "local",
               worktreePath: null,

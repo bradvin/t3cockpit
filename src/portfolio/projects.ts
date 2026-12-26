@@ -149,6 +149,7 @@ export function groupProjects(
   projects: readonly Project[],
   search: CockpitSearch,
   starredOnly = false,
+  isStarred: (project: Project) => boolean = (project) => !!project.facts?.starred,
 ) {
   const members = new Map<string, Project[]>();
   let hiddenAttention = 0;
@@ -158,12 +159,12 @@ export function groupProjects(
     const copies = members.get(key);
     if (copies) copies.push(project);
     else members.set(key, [project]);
-    if (starredOnly && !project.facts?.starred) hiddenAttention += project.attention;
+    if (starredOnly && !isStarred(project)) hiddenAttention += project.attention;
   }
 
   const groups: ProjectGroup[] = [];
   for (const [key, copies] of members) {
-    const starred = copies.filter((copy) => copy.facts?.starred);
+    const starred = copies.filter(isStarred);
     if (starredOnly && starred.length === 0) continue;
     // Keep the order stable as attention moves between machines.
     copies.sort(

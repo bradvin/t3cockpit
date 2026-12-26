@@ -19,7 +19,13 @@ import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { BriefPanel } from "../brief/BriefPanel";
-import { projectView, type CockpitSearch, type Inventory, type ProjectGroup } from "./projects";
+import {
+  groupProjects,
+  projectView,
+  type CockpitSearch,
+  type Inventory,
+  type ProjectGroup,
+} from "./projects";
 import { Checkouts, ProjectRow, ThreadRow } from "./ProjectRows";
 
 function Notice({ children }: { children: ReactNode }) {
@@ -39,11 +45,12 @@ function Projects({
 }) {
   const [stars] = useStars();
   const [filter, setFilter] = useState("all");
-  const shown = groups.filter(
-    (g) =>
-      filter === "all" ||
-      (filter === "attention" ? g.attention > 0 : g.copies.some((c) => stars.includes(copyKey(c)))),
-  );
+  const shown =
+    filter === "stars"
+      ? groupProjects(inventory.projects, {}, true, (copy) => stars.includes(copyKey(copy))).groups
+      : filter === "attention"
+        ? groups.filter((group) => group.attention > 0)
+        : groups;
   const { peers } = inventory;
   const titles = new Set<string>();
   const duplicates = new Set<string>();

@@ -316,3 +316,18 @@ it("requires matching workflow source and live revision before preparing a comma
   expect(matchesWorkflow({ ...files, revision: 3 }, live)).toBe(false);
   expect(matchesWorkflow(files, { ...live, workflows: [] })).toBe(false);
 });
+
+it("opens the starred checkout even when an unstarred sibling has a pending question", async () => {
+  await using screen = await render(<Dashboard inventory={fixture("live", true)} />, {
+    router: "/cockpit",
+  });
+  await screen.getByRole("link", { name: /Library.*Needs attention/ }).click();
+  await screen.getByRole("link", { name: /Laptop.*library/ }).click();
+  await screen.getByRole("button", { name: "Star this checkout" }).click();
+  await screen.getByRole("link", { name: /Studio.*library/ }).click();
+  await screen.getByRole("link", { name: "Cockpit" }).click();
+  await screen.getByRole("button", { name: "Starred" }).click();
+  await screen.getByRole("link", { name: /Library.*Working/ }).click();
+  await expect.element(screen.getByText("Laptop only")).toBeVisible();
+  await screen.getByRole("button", { name: "Star this checkout" }).click();
+});
