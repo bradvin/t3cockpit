@@ -113,7 +113,13 @@ export function conversations(
           !threadAwaitsAdoption(thread.source)
             ? { id: thread.source.pendingRuntimeRequest.id, worktree: thread.worktreePath }
             : undefined,
-        unread: hasUnseenCompletion(visited),
+        unread:
+          thread.latestRun?.completedAt && hasUnseenCompletion(visited)
+            ? {
+                completedAt: thread.latestRun.completedAt,
+                local: thread.lastVisitedAt === undefined,
+              }
+            : undefined,
         preview: last?.role === "assistant" ? last.text.slice(0, 240) : undefined,
         title: thread.title,
         branch: thread.branch,

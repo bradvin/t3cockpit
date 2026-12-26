@@ -123,7 +123,7 @@ function thread(
     status,
     updatedAt: at(-age),
     preview,
-    unread: status === "completed" && !!preview,
+    unread: status === "completed" && preview ? { completedAt: at(-age), local: true } : undefined,
   };
 }
 const threads = [

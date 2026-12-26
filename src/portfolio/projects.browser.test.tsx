@@ -2,8 +2,12 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { useLocation } from "@tanstack/react-router";
 import { isSidebarUtilityPage } from "~/components/sidebar/mainAppLocation";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -426,7 +430,7 @@ it("defaults to a live cross-project inbox, preserving exact targets and the pro
         {
           ...first,
           status: "completed",
-          unread: true,
+          unread: { completedAt: first.updatedAt, local: false },
           title: "Report ready",
           preview: "All tests passed",
         },
@@ -459,11 +463,89 @@ it("defaults to a live cross-project inbox, preserving exact targets and the pro
   expect(content.indexOf("Install package")).toBeLessThan(content.indexOf("Report ready"));
   expect(content).toContain("All tests passed");
   expect(screen.container.querySelector("button[aria-expanded]")).toBeNull();
+  const { threadEnvironment } = await import("~/state/threads");
+  const Effect = await import("effect/Effect");
+  using visit = vi
+    .spyOn(threadEnvironment.visit, "run")
+    .mockReturnValue(Effect.succeed({ sequence: 1 }));
+  await screen.getByRole("button", { name: "Mark all as read" }).click();
+  expect(visit.mock.calls.map(([, command]) => command)).toEqual([
+    { environmentId: laptop, input: { threadId, visitedAt: first.updatedAt } },
+  ]);
   await screen.getByRole("link", { name: "Projects" }).click();
   await expect.element(screen.getByRole("button", { name: "Starred" })).toBeVisible();
   await screen.getByRole("link", { name: "Inbox" }).click();
   await screen.getByRole("link", { name: /Waiting on Studio/ }).click();
   await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/studio/review"));
+});
+
+it("marks only displayed replies read across machines and keeps later completions unread", async () => {
+  const { useUiStateStore } = await import("~/uiStateStore");
+  const { makeThreadFixture } = await import("~/test-fixtures");
+  const { conversations } = await import("../native/threads");
+  const { CockpitProjects } = await import("./CockpitNavigation");
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const inventory = fixture();
+  const before = "2026-12-26T10:00:00.000Z";
+  const completedAt = "2026-12-26T11:00:00.000Z";
+  const later = "2026-12-26T12:00:00.000Z";
+  const replies = [laptop, studio].map((environmentId) =>
+    makeThreadFixture({
+      environmentId,
+      projectId,
+      id: threadId,
+      updatedAt: later,
+      latestRun: {
+        runId: RunId.make("done"),
+        status: "completed",
+        requestedAt: null,
+        startedAt: null,
+        completedAt,
+        assistantMessageId: null,
+      },
+    }),
+  );
+  const pending = { ...replies[0]!, id: ThreadId.make("question"), hasPendingUserInput: true };
+  const shells = [...replies, pending];
+  const keys = shells.map((shell) =>
+    scopedThreadKey(scopeThreadRef(shell.environmentId, shell.id)),
+  );
+  const original = useUiStateStore.getState().threadLastVisitedAtById;
+  onTestFinished(() => useUiStateStore.setState({ threadLastVisitedAtById: original }));
+  useUiStateStore.setState({
+    threadLastVisitedAtById: Object.fromEntries(keys.map((key) => [key, before])),
+  });
+
+  function Inbox() {
+    const visits = useUiStateStore((state) => state.threadLastVisitedAtById);
+    const projects = indexProjects(inventory.projects, conversations(shells, later, visits));
+    const live = { ...inventory, projects };
+    return (
+      <SidebarProvider className="flex-col">
+        <CockpitProjects inventory={live} />
+        <Dashboard inventory={live} />
+      </SidebarProvider>
+    );
+  }
+
+  await using screen = await render(<Inbox />, { router: "/cockpit" });
+  await expect.element(screen.getByRole("link", { name: /Inbox\s*3/ })).toBeVisible();
+  const button = screen.getByRole("button", { name: "Mark all as read" });
+  await button.click();
+  await expect.element(screen.getByRole("link", { name: /Inbox\s*1/ })).toBeVisible();
+  expect(button.elements()).toHaveLength(0);
+  await expect.element(screen.getByText("Needs input")).toBeVisible();
+  const visits = useUiStateStore.getState().threadLastVisitedAtById;
+  expect(keys.map((key) => visits[key])).toEqual([completedAt, completedAt, before]);
+  const next = { ...replies[0]!, latestRun: { ...replies[0]!.latestRun!, completedAt: later } };
+  expect(conversations([next], later, visits)[0]?.unread).toEqual({
+    completedAt: later,
+    local: true,
+  });
+  expect(conversations([{ ...next, lastVisitedAt: before }], later, visits)[0]?.unread).toEqual({
+    completedAt: later,
+    local: false,
+  });
 });
 
 it("removes stale requests and leaves unlinked workflow questions accessible", async () => {
@@ -516,7 +598,16 @@ it("links Inbox and Projects above stars and clears the selected checkout", asyn
   const inventory = fixture();
   const laptopCopy = inventory.projects[0]!;
   inventory.projects = [
-    { ...laptopCopy, threads: [{ ...laptopCopy.threads[0]!, status: "completed", unread: true }] },
+    {
+      ...laptopCopy,
+      threads: [
+        {
+          ...laptopCopy.threads[0]!,
+          status: "completed",
+          unread: { completedAt: laptopCopy.threads[0]!.updatedAt, local: false },
+        },
+      ],
+    },
     inventory.projects[1]!,
   ];
   await using screen = await render(sidebar(inventory), {

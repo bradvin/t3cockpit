@@ -1,4 +1,5 @@
 import { copyKey } from "./preferences";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -10,9 +11,15 @@ import {
   ShieldCheckIcon,
   WorkflowIcon,
   MailIcon,
+  MailCheckIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { toastManager } from "~/components/ui/toast";
+import { threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { useUiStateStore } from "~/uiStateStore";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -20,6 +27,42 @@ import { InlineQuestion, QuestionPreview } from "../work/InlineQuestion";
 import { inboxItems, type Item } from "./inboxItems";
 import { InboxDrafts, useInboxDrafts } from "./ProjectDrafts";
 import type { Inventory } from "./projects";
+
+function MarkAllRead({ rows }: { rows: readonly Item[] }) {
+  const gt = useGT();
+  const [busy, setBusy] = useState(false);
+  const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+
+  async function markAllRead() {
+    setBusy(true);
+    // Use the displayed completions, so a reply arriving during the batch stays unread.
+    const results = await Promise.all(
+      rows.map(async ({ kind, target }) => {
+        if (kind !== "unread" || !("thread" in target) || !target.thread.unread) return;
+        const { ref, unread } = target.thread;
+        if (unread.local) {
+          useUiStateStore.getState().markThreadVisited(scopedThreadKey(ref), unread.completedAt);
+          return;
+        }
+        return visit({
+          environmentId: ref.environmentId,
+          input: { threadId: ref.threadId, visitedAt: unread.completedAt },
+        });
+      }),
+    );
+    setBusy(false);
+    if (results.some((result) => result?._tag === "Failure")) {
+      toastManager.add({ type: "error", title: gt`Could not mark all replies as read` });
+    }
+  }
+
+  return (
+    <Button size="compact" variant="outline" disabled={busy} onClick={() => void markAllRead()}>
+      <MailCheckIcon aria-hidden />
+      <T>Mark all as read</T>
+    </Button>
+  );
+}
 
 function InboxRow({ item }: { item: Item }) {
   const gt = useGT();
@@ -194,9 +237,12 @@ export function InboxFeed({ inventory }: { inventory: Inventory }) {
         ({ title, rows }) =>
           rows.length > 0 && (
             <section key={title} className="mt-6">
-              <h2 className="mb-2 text-sm font-medium">
-                {title} <span className="ml-1 text-xs text-muted-foreground">{rows.length}</span>
-              </h2>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-medium">
+                  {title} <span className="ml-1 text-xs text-muted-foreground">{rows.length}</span>
+                </h2>
+                {rows === unread && <MarkAllRead rows={rows} />}
+              </div>
               <ul className="divide-y border-y">
                 {rows.map((item) => (
                   <InboxRow

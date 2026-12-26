@@ -6,7 +6,7 @@ Use **Cockpit** at the top of the sidebar to switch between projects and T3’s 
 
 ## Clear the inbox
 
-Cockpit opens to **Inbox** across connected projects. **Needs attention** collects pending questions, approvals, paused workflows and failures. **Unread replies** uses T3’s own visit history. Each row identifies the project and machine when known. Opening the inbox alone sends nothing. Offline machines and incomplete workflow results are flagged separately.
+Cockpit opens to **Inbox** across connected projects. **Needs attention** collects pending questions, approvals, paused workflows and failures. **Unread replies** uses T3’s own visit history. Each row identifies the project and machine when known. Choose **Mark all as read** beside **Unread replies** to clear the listed replies across machines. Drafts and items needing attention stay in the inbox. Opening the inbox alone sends nothing. Offline machines and incomplete workflow results are flagged separately.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/inbox-dark.png">
