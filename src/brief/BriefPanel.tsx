@@ -1,5 +1,10 @@
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import * as Schema from "effect/Schema";
+import { copyKey } from "../portfolio/preferences";
+import { PMActions, actionClass } from "../work/Actions";
+import type { Project } from "../portfolio/projects";
 import { Link } from "@tanstack/react-router";
-import type { ScopedProjectRef } from "@t3tools/contracts";
+
 import * as Option from "effect/Option";
 import { T, useGT } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon } from "lucide-react";
@@ -49,7 +54,18 @@ function BriefRows({ brief }: { brief: Brief }) {
   );
 }
 
-function SelectedBrief({ project, source }: { project: ScopedProjectRef; source: Conversation }) {
+function SelectedBrief({
+  checkout,
+  source,
+  saved,
+  save,
+}: {
+  checkout: Project;
+  source: Conversation;
+  saved: boolean;
+  save: () => void;
+}) {
+  const project = checkout.ref;
   const state = useEnvironmentThread(project.environmentId, source.ref.threadId);
   if (Option.isSome(state.error) || state.status === "deleted") return <Unavailable />;
   if (state.status !== "live" || Option.isNone(state.data)) {
@@ -64,6 +80,12 @@ function SelectedBrief({ project, source }: { project: ScopedProjectRef; source:
   return (
     <>
       <BriefRows brief={brief} />
+      {!saved && (
+        <button type="button" className={actionClass + " mr-2"} onClick={save}>
+          <T>Use as my PM</T>
+        </button>
+      )}
+
       <Link
         to="/$environmentId/$threadId"
         params={buildThreadRouteParams(source.ref)}
@@ -72,6 +94,7 @@ function SelectedBrief({ project, source }: { project: ScopedProjectRef; source:
         <T>Open conversation</T>
         <ArrowUpRightIcon aria-hidden className="size-3.5" />
       </Link>
+      {saved && <PMActions project={checkout} source={source} />}
       <ThreadSchedules project={project} threadId={source.ref.threadId} />
     </>
   );
@@ -85,31 +108,28 @@ function Unavailable() {
   );
 }
 
+const binding = Schema.NullOr(
+  Schema.Struct({ id: Schema.String, worktree: Schema.NullOr(Schema.String) }),
+);
 export function BriefPanel({
-  project,
+  checkout,
   threads,
 }: {
-  project: ScopedProjectRef;
+  checkout: Project;
   threads: readonly Conversation[];
 }) {
   const gt = useGT();
-  // Kept only for this project view. A preview never changes the private PM assignment.
-  const [choice, setChoice] = useState<{
-    project: ScopedProjectRef;
-    id: string;
-    worktree: string | null;
-  }>();
+  const project = checkout.ref;
+  const [saved, setSaved] = useLocalStorage("t3cockpit:pm:v1:" + copyKey(checkout), null, binding);
+  const [preview, setChoice] = useState<typeof binding.Type | undefined>();
+  const choice = preview === undefined ? saved : preview;
   const candidates = threads.filter(
     (t) => t.briefSource && t.ref.environmentId === project.environmentId,
   );
   const source =
     choice &&
     candidates.find(
-      (t) =>
-        t.ref.threadId === choice.id &&
-        project.environmentId === choice.project.environmentId &&
-        project.projectId === choice.project.projectId &&
-        t.briefSource?.worktree === choice.worktree,
+      (t) => t.ref.threadId === choice.id && t.briefSource?.worktree === choice.worktree,
     );
   const titles = new Set<string>();
   const duplicates = new Set<string>();
@@ -120,9 +140,7 @@ export function BriefPanel({
   return (
     <section className="mt-8 text-sm" aria-label={gt`PM brief`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-        <h2 className="font-medium">
-          <T>PM brief preview</T>
-        </h2>
+        <h2 className="font-medium">{saved ? <T>Project manager</T> : <T>PM brief preview</T>}</h2>
         {candidates.length > 0 && (
           <div className="relative w-full sm:w-64">
             <select
@@ -133,9 +151,7 @@ export function BriefPanel({
                 const id = event.target.value;
                 const candidate = candidates.find((t) => t.ref.threadId === id);
                 setChoice(
-                  candidate?.briefSource
-                    ? { project, id, worktree: candidate.briefSource.worktree }
-                    : undefined,
+                  candidate?.briefSource ? { id, worktree: candidate.briefSource.worktree } : null,
                 );
               }}
             >
@@ -159,16 +175,48 @@ export function BriefPanel({
           </div>
         )}
       </div>
+      {saved && (
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <T>Saved on this device</T>
+          {preview !== undefined && (
+            <button type="button" className="underline" onClick={() => setChoice(undefined)}>
+              <T>Back to saved PM</T>
+            </button>
+          )}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              setSaved(null);
+              setChoice(undefined);
+            }}
+          >
+            <T>Forget PM</T>
+          </button>
+        </div>
+      )}
       {source ? (
-        <SelectedBrief key={source.ref.threadId} project={project} source={source} />
+        <SelectedBrief
+          key={source.ref.threadId}
+          checkout={checkout}
+          source={source}
+          saved={
+            source.ref.threadId === saved?.id && source.briefSource?.worktree === saved?.worktree
+          }
+          save={() => {
+            if (choice) {
+              setSaved(choice);
+              setChoice(undefined);
+            }
+          }}
+        />
       ) : choice ? (
         <Unavailable />
       ) : (
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
           {candidates.length ? (
             <T>
-              Preview recent replies from a top-level thread. PM assignments stay in the private
-              cockpit.
+              Choose a top-level thread to preview its brief or save it as your PM on this device.
             </T>
           ) : (
             <T>No open top-level threads to preview.</T>

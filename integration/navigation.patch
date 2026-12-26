@@ -42,3 +42,33 @@
 +    pathname.startsWith("/projects/") ||
 +    /^\/(cockpit|pull-requests|issues|workflows)\/?$/.test(pathname)
    );
+--- a/apps/web/src/hooks/useHandleNewThread.ts
++++ b/apps/web/src/hooks/useHandleNewThread.ts
+@@ -116,2 +116,4 @@
+       prompt?: string;
++      /** Keep an explicitly selected checkout independent of repo-wide drafts. */
++      exactCheckout?: boolean;
+       /**
+@@ -268,3 +270,3 @@
+     };
+-    const logicalProjectKey = project
++    const logicalProjectKey = project && !options?.exactCheckout
+       ? deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings)
+@@ -292,2 +294,5 @@
+       reusableStoredDraftThread &&
++      (!options?.exactCheckout ||
++        (reusableStoredDraftThread.projectId === projectRef.projectId &&
++          reusableStoredDraftThread.environmentId === projectRef.environmentId)) &&
+       !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
+@@ -325,2 +330,3 @@
+             ...workspaceContext,
++            ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
+             ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
+@@ -351,2 +357,3 @@
+             ...workspaceContext,
++            ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
+             ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
+@@ -419,2 +426,3 @@
+         createdAt,
++        ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
+         branch: options?.branch ?? null,

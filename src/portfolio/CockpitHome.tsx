@@ -1,3 +1,5 @@
+import { Tracked } from "../work/Tracked";
+import { ProjectTools } from "../work/Actions";
 import { Inbox } from "../work/Inbox";
 import { Link } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -233,10 +235,12 @@ export function CockpitHome({
                 <Notice>{gt`${{ machine: view.project.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
               ) : (
                 <>
+                  <ProjectTools project={view.project} />
+                  <Tracked key={copyKey(view.project)} project={view.project} />
                   {view.project.machine.canReadBriefs && (
                     <BriefPanel
                       key={view.project.details.workspaceRoot}
-                      project={view.project.ref}
+                      checkout={view.project}
                       threads={view.threads}
                     />
                   )}

@@ -267,3 +267,16 @@ it("keeps the workflow inbox scoped and opens the exact question in T3", async (
     expect(screen.router!.state.location.search).toEqual({ env: studio, run: "run1" }),
   );
 });
+
+it("tracks work without starting a thread and separates environments", async () => {
+  await using screen = await render(<Dashboard />, { router: "/cockpit" });
+  await screen.getByRole("link", { name: /Library.*Studio/ }).click();
+  await screen.getByText(/Tracked work/).click();
+  await screen.getByRole("textbox", { name: "Work brief" }).fill("Fix search");
+  await screen.getByRole("button", { name: "Track" }).click();
+  await expect.element(screen.getByRole("checkbox", { name: "Fix search" })).toBeVisible();
+  expect(screen.router!.state.location.search).toEqual(search);
+  await screen.getByRole("link", { name: "Cockpit" }).click();
+  await screen.getByRole("link", { name: /Library.*Laptop/ }).click();
+  expect(screen.container.textContent).not.toContain("Fix search");
+});

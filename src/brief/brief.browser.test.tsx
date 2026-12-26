@@ -295,3 +295,16 @@ it("does not present quoted, inherited, in-flight or failed work as an update", 
     }),
   ).toEqual({});
 });
+
+it("keeps a PM shortcut on one checkout and never selects a replacement implicitly", async () => {
+  await using screen = await render(panel());
+  await screen.getByRole("combobox").selectOptions(thread.id);
+  await screen.getByRole("button", { name: "Use as my PM" }).click();
+  await expect.element(screen.getByRole("button", { name: "Forget PM" })).toBeVisible();
+  await screen.rerender(panel("live", true, "/second"));
+  expect(screen.container.textContent).not.toContain("Forget PM");
+  await screen.rerender(panel());
+  await expect.element(screen.getByText("Test payments")).toBeVisible();
+  await screen.getByRole("button", { name: "Forget PM" }).click();
+  expect(screen.container.textContent).not.toContain("Test payments");
+});
