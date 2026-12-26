@@ -17,7 +17,7 @@ workflow(
         task.brief.length > 10000 || !task.checkout.trim()) return yield* stop("Invalid scope");
     const scope = JSON.stringify([task.environment, task.project, task.checkout]);
     yield* title(task.brief.split("\n")[0].slice(0, 100) || "Feature review");
-    yield* tags(["cockpit-project:" + task.project, "cockpit-feature"]);
+    yield* tags(["cockpit-project:" + task.project, "cockpit-environment:" + task.environment, "cockpit-feature"]);
     const launch = {
       project: task.project, environment: task.environment, runtimeMode: "approval-required",
       workspace: { type: "root" },

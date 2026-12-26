@@ -241,7 +241,7 @@ it("keeps the workflow inbox scoped and opens the exact question in T3", async (
     resumesAt: null,
     parentRunId: null,
     parentStep: null,
-    tags: ["cockpit-project:shared"],
+    tags: ["cockpit-project:shared", "cockpit-environment:studio"],
     startedAt: "2026-01-01",
     updatedAt: "2026-01-01",
     endedAt: null,
@@ -297,4 +297,22 @@ it("keeps pasted issue text in one JSON argument, with a stable workflow key", a
     brief: entry.brief,
   });
   expect(featureCommand(project, { ...entry, key: "untrusted;" })).toBeNull();
+});
+
+it("requires matching workflow source and live revision before preparing a command", async () => {
+  const { matchesWorkflow } = await import("../work/FeatureCommand");
+  const { default: source } = await import("~/cockpit-feature.txt?raw");
+  const definition = { revision: 2, problem: null };
+  const file = {
+    name: "cockpit-feature.ts",
+    workflows: ["cockpit-feature@1"],
+    problems: [],
+    source,
+  };
+  const files = { ...definition, problems: [], files: [file] };
+  const live = { definition, workflows: [{ name: "cockpit-feature", version: 1, triggers: [] }] };
+  expect(matchesWorkflow(files, live)).toBe(true);
+  expect(matchesWorkflow({ ...files, files: [{ ...file, source: "changed" }] }, live)).toBe(false);
+  expect(matchesWorkflow({ ...files, revision: 3 }, live)).toBe(false);
+  expect(matchesWorkflow(files, { ...live, workflows: [] })).toBe(false);
 });

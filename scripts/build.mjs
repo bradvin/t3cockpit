@@ -61,6 +61,7 @@ try {
   run(build, "tar", "-xf", archive);
   rmSync(archive);
   run(build, "git", "apply", "--whitespace=error", join(root, "integration/navigation.patch"));
+  cpSync(join(root, "workflows/cockpit-feature.ts"), join(web, "src/cockpit-feature.txt"));
   cpSync(join(root, "src"), join(web, "src/cockpit"), { recursive: true });
   cpSync(join(root, "integration/_chat.cockpit.tsx"), join(web, "src/routes/_chat.cockpit.tsx"));
 

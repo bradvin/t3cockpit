@@ -7,18 +7,9 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import type { Inventory, Project } from "../portfolio/projects";
 
+import { workflowProject } from "./scope";
 export function aboutProject(run: Pick<WorkflowRun, "subject" | "tags">, project: Project) {
-  const { subject } = run;
-  const address = subject?.address;
-  if (address && typeof address === "object" && !Array.isArray(address) && "projectId" in address) {
-    return (
-      address.projectId === project.ref.projectId &&
-      (!("environmentId" in address) ||
-        address.environmentId === null ||
-        address.environmentId === project.ref.environmentId)
-    );
-  }
-  return run.tags?.includes("cockpit-project:" + project.ref.projectId) === true;
+  return workflowProject(run, project.ref.environmentId) === project.ref.projectId;
 }
 
 export function RunLinks({

@@ -1,3 +1,5 @@
+import { serverEnvironment } from "~/state/server";
+import { withWorkflowStatus } from "../work/scope";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
@@ -51,6 +53,13 @@ export function useCockpit(): Inventory {
   const ids = hosts.map((env) => env.environmentId).filter((id) => readable.has(id));
   const names = useAtomValue(peerNames(environmentIdsKey(ids)));
 
+  const workflowIds = environments
+    .map((env) => env.environmentId)
+    .filter((id) => {
+      const machine = machines.get(id);
+      return machine?.workflows && machine.canReadBriefs && machine.state === "live";
+    });
+  const reports = useAtomValue(serverEnvironment.workflowsLiveAcross(JSON.stringify(workflowIds)));
   const rows = projects.flatMap((project) => {
     const machine = machines.get(project.environmentId);
     if (!machine || project.archivedAt != null || project.isScratch) return [];
@@ -60,6 +69,6 @@ export function useCockpit(): Inventory {
     ready: isReady && bootstrapped,
     machines,
     peers: peerCoverage(machines, names, hosts.length),
-    projects: indexProjects(rows, conversations(threads, now)),
+    projects: withWorkflowStatus(indexProjects(rows, conversations(threads, now)), reports),
   };
 }

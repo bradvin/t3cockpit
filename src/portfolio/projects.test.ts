@@ -173,3 +173,30 @@ it("shows coverage gaps against the former inventory without offering a peer as 
     projectView({ ready: true, machines, projects, peers }, { env: peer, project: projectId }).kind,
   ).toBe("missing");
 });
+
+it("rolls workflow decisions into the right environment, without marking an entire project done", async () => {
+  const { withWorkflowStatus } = await import("../work/scope");
+  const projects = indexProjects([copy(local), copy(remote)], []);
+  const live = {
+    runs: [
+      {
+        runId: "one",
+        tags: ["cockpit-project:library", "cockpit-environment:local"],
+        status: "running" as const,
+      },
+    ],
+    questions: [{ runId: "one" }],
+  };
+  const result = withWorkflowStatus(
+    projects,
+    [local, remote].map((environmentId) => ({
+      environmentId,
+      result: { _tag: "Success", value: live },
+    })),
+  );
+  expect(result.map((p) => p.state)).toEqual(["attention", "idle"]);
+  expect(groupProjects(result, {}).groups[0]?.attention).toEqual(1);
+  expect(
+    withWorkflowStatus(projects, [{ environmentId: local, result: { _tag: "Failure" } }])[0]!.state,
+  ).toEqual("idle");
+});
