@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from "lucide-react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
@@ -14,8 +15,11 @@ export function Tracked({ project }: { project: Project }) {
   const [value, setValue] = useState("");
   const open = items.filter((i) => !i.done);
   return (
-    <details className="mt-4 rounded-lg border px-3 py-2 text-sm">
-      <summary className="cursor-pointer font-medium">{gt`Tracked work (${{ count: open.length }})`}</summary>
+    <details className="group mt-4 rounded-lg border px-3 py-2 text-sm">
+      <summary className="flex list-none items-center gap-2 cursor-pointer font-medium max-sm:min-h-9 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon aria-hidden className="size-4 group-open:rotate-90" />
+        {gt`Tracked work (${{ count: open.length }})`}
+      </summary>
       <p className="my-2 text-xs text-muted-foreground">
         <T>Stored on this device. Tracking starts no thread. Keep secrets out of briefs.</T>
       </p>

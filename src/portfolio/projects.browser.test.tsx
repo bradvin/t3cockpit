@@ -198,7 +198,9 @@ it("switches between Cockpit and standard T3, groups copies and keeps a live pro
   if (mode.element().getAttribute("aria-checked") === "true") await mode.click();
   await mode.click();
   await expect.element(mode).toHaveAttribute("aria-checked", "true");
-  await expect.element(screen.getByRole("link", { name: /Library.*Needs input/ })).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: /Library.*Needs attention/ }))
+    .toBeVisible();
   expect(screen.container.textContent).not.toMatch(/Studio|Laptop/);
   await screen.getByRole("searchbox").fill("abc");
   await expect.element(screen.getByText("No matching projects")).toBeVisible();

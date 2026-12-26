@@ -21,7 +21,7 @@ function BriefRows({ brief }: { brief: Brief }) {
   const gt = useGT();
   const labels: Record<Field, string> = { goal: gt`Goal`, next: gt`Next`, watch: gt`Watch` };
   return (
-    <dl className="divide-y">
+    <dl className="mt-2 mb-4 divide-y border-b">
       {(["goal", "next", "watch"] as const).map((name) => {
         const field = brief[name];
         return (
@@ -89,7 +89,7 @@ function SelectedBrief({
       <Link
         to="/$environmentId/$threadId"
         params={buildThreadRouteParams(source.ref)}
-        className="inline-flex items-center gap-1 pt-1 font-medium hover:underline"
+        className={actionClass}
       >
         <T>Open conversation</T>
         <ArrowUpRightIcon aria-hidden className="size-3.5" />

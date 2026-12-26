@@ -97,7 +97,7 @@ function Projects({
             <button
               key={key}
               type="button"
-              className="rounded-md px-3 py-1.5 text-sm hover:bg-accent aria-pressed:bg-secondary aria-pressed:font-medium"
+              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent aria-pressed:bg-info/15 aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-info/30 max-sm:min-h-10"
               aria-pressed={filter === key}
               onClick={() => setFilter(key)}
             >

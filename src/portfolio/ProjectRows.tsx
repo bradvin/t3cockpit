@@ -53,7 +53,11 @@ function Status({
     case "completed":
       return null;
     case "idle":
-      return count === undefined ? null : (
+      return count === undefined ? null : count === 0 ? (
+        <span className="text-xs text-muted-foreground">
+          <T>Idle</T>
+        </span>
+      ) : (
         <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
           <MessageSquareIcon className="size-3.5" />
           <span className="sr-only">

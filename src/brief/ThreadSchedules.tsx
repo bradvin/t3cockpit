@@ -74,7 +74,11 @@ export function ThreadSchedules({
               </Link>
               <span>
                 {task.lastRunStatus === "running" && <T>Dispatching · </T>}
-                {task.lastRunStatus === "failed" && <T>Last dispatch failed · </T>}
+                {task.lastRunStatus === "failed" && (
+                  <span className="font-medium text-destructive">
+                    <T>Last dispatch failed · </T>
+                  </span>
+                )}
                 <Timing task={task} />
               </span>
             </li>

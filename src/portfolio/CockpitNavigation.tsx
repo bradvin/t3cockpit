@@ -1,3 +1,4 @@
+import { useThreadRouteRef } from "~/hooks/useThreadRouteTarget";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { GaugeIcon, SearchIcon, StarIcon } from "lucide-react";
@@ -54,7 +55,7 @@ export function CockpitNavigation() {
 function StateLabel({ state, count }: { state: Project["state"]; count: number }) {
   const gt = useGT();
   const labels = {
-    attention: gt`Needs input`,
+    attention: gt`Needs attention`,
     working: gt`Working`,
     idle: gt`Idle`,
     offline: gt`Offline`,
@@ -84,7 +85,21 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const loc = useLocation();
-  const search = cockpitSearch(loc.pathname === "/cockpit" ? loc.search : {});
+  const thread = useThreadRouteRef();
+  const active =
+    thread &&
+    inventory.projects.find(
+      (p) =>
+        p.ref.environmentId === thread.environmentId &&
+        p.threads.some((t) => t.ref.threadId === thread.threadId),
+    );
+  const search = cockpitSearch(
+    loc.pathname === "/cockpit"
+      ? loc.search
+      : active
+        ? { env: active.ref.environmentId, project: active.ref.projectId }
+        : {},
+  );
   const [query, setQuery] = useState("");
   const [stars] = useStars();
   const { groups } = groupProjects(inventory.projects, search);
@@ -123,8 +138,9 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
             aria-current={selected ? "page" : undefined}
             title={group.title}
             className={cn(
-              "flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring",
-              selected && "bg-sidebar-accent text-sidebar-accent-foreground",
+              "flex min-h-12 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-ring",
+              selected &&
+                "bg-info/15 font-medium text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
             )}
             onClick={() => {
               if (isMobile) setOpenMobile(false);
