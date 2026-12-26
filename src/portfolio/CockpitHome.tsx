@@ -1,10 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { scopedProjectKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { T, useGT } from "gt-react";
-import { ChevronRightIcon, GitBranchIcon, MessageSquareIcon, MonitorIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { Badge } from "~/components/ui/badge";
 import { SidebarInset } from "~/components/ui/sidebar";
 import {
@@ -15,17 +13,8 @@ import {
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { buildThreadRouteParams } from "~/threadRoutes";
-import {
-  projectView,
-  type CockpitSearch,
-  type Conversation,
-  type Inventory,
-  type Project,
-} from "./projects";
-
-const rowClass =
-  "flex min-w-0 items-center gap-3 rounded-lg px-3 py-3 text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+import { projectView, type CockpitSearch, type Inventory, type ProjectGroup } from "./projects";
+import { Checkouts, ProjectRow, ThreadRow } from "./ProjectRows";
 
 function Notice({ children }: { children: ReactNode }) {
   return (
@@ -35,120 +24,94 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-function ProjectRow({ project }: { project: Project }) {
-  const { machine, ref, details, attention, threads } = project;
+function Projects({
+  inventory,
+  groups,
+}: {
+  inventory: Inventory;
+  groups: readonly ProjectGroup[];
+}) {
+  const { peers } = inventory;
+  const titles = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const group of groups) {
+    if (titles.has(group.title)) duplicates.add(group.title);
+    titles.add(group.title);
+  }
   const gt = useGT();
-  return (
-    <Link
-      className={rowClass}
-      to="/cockpit"
-      search={{ env: ref.environmentId, project: ref.projectId }}
-    >
-      <ProjectFavicon project={details} className="size-6 shrink-0" defer />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium [overflow-wrap:anywhere]">{details.title}</div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <MonitorIcon className="size-3 shrink-0" />
-          <span className="[overflow-wrap:anywhere]">{machine.label}</span>
-        </div>
-      </div>
-      {machine.state === "offline" ? (
-        <Badge variant="secondary">
-          <T>Offline</T>
-        </Badge>
-      ) : machine.state === "loading" ? (
-        <Badge variant="secondary">
-          <T>Connecting…</T>
-        </Badge>
-      ) : attention > 0 ? (
-        <Badge variant="warning">{gt`Needs attention (${{ count: attention }})`}</Badge>
-      ) : (
-        <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-          <MessageSquareIcon className="size-3.5" />
-          <span className="sr-only">
-            <T>Open threads</T>
-          </span>{" "}
-          {threads.length}
-        </span>
-      )}
-      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-    </Link>
-  );
-}
-
-function ThreadRow({ thread }: { thread: Conversation }) {
-  return (
-    <Link
-      className={rowClass}
-      to="/$environmentId/$threadId"
-      params={buildThreadRouteParams(thread.ref)}
-    >
-      <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium [overflow-wrap:anywhere]">{thread.title}</div>
-        {thread.branch && (
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <GitBranchIcon className="size-3 shrink-0" />
-            <span className="truncate">{thread.branch}</span>
-          </div>
-        )}
-      </div>
-      {thread.status === "input" && (
-        <Badge variant="warning">
-          <T>Needs input</T>
-        </Badge>
-      )}
-      {thread.status === "approval" && (
-        <Badge variant="warning">
-          <T>Approval required</T>
-        </Badge>
-      )}
-      {thread.status === "working" && (
-        <Badge variant="info">
-          <T>Working</T>
-        </Badge>
-      )}
-      {thread.status === "failed" && (
-        <Badge variant="error">
-          <T>Failed</T>
-        </Badge>
-      )}
-      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-    </Link>
-  );
-}
-
-function Projects({ inventory }: { inventory: Inventory }) {
-  const gt = useGT();
-  const offline = [...inventory.machines.values()].filter((machine) => machine.state === "offline");
+  // T3 can finish bootstrapping while a remote without a cached project list is reconnecting.
+  const machines = [...inventory.machines.values()];
+  const offline = machines
+    .filter((machine) => machine.state === "offline")
+    .map((machine) => machine.label);
+  const connecting = machines
+    .filter((machine) => machine.state === "loading")
+    .map((machine) => machine.label);
+  const needsConnection =
+    offline.length > 0 ||
+    connecting.length > 0 ||
+    peers?.incomplete ||
+    (peers?.linkedOnly.length ?? 0) > 0 ||
+    groups.length === 0;
   return (
     <>
       <div className="flex items-center gap-2">
         <h1 className="text-xl font-semibold tracking-tight">
           <T>Projects</T>
         </h1>
-        {inventory.ready && <Badge variant="secondary">{inventory.projects.length}</Badge>}
+        {inventory.ready && <Badge variant="secondary">{groups.length}</Badge>}
       </div>
       {!inventory.ready && (
         <Notice>
           <T>Loading projects…</T>
         </Notice>
       )}
-      {offline.length > 0 && (
-        <Notice>{gt`Offline environments · ${{ names: offline.map((machine) => machine.label).join(", ") }}`}</Notice>
-      )}
-      {inventory.ready && inventory.projects.length === 0 && (
+      {inventory.ready && groups.length === 0 && (
         <Notice>
           <T>No projects available. Connect an environment or open a project in T3 Code.</T>
         </Notice>
       )}
-      <ul className="mt-5 divide-y border-y">
-        {inventory.projects.map((project) => (
-          <li key={scopedProjectKey(project.ref)}>
-            <ProjectRow project={project} />
-          </li>
-        ))}
-      </ul>
+      {groups.length > 0 && (
+        <ul className="mt-5 divide-y border-y">
+          {groups.map((group) => (
+            <li key={group.key}>
+              <ProjectRow group={group} duplicate={duplicates.has(group.title)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-5 space-y-2 text-xs leading-relaxed text-muted-foreground">
+        {offline.length > 0 && <p>{gt`Offline · ${{ names: offline.join(", ") }}`}</p>}
+        {connecting.length > 0 && <p>{gt`Connecting · ${{ names: connecting.join(", ") }}`}</p>}
+        {peers?.loading && (
+          <p>
+            <T>Checking linked environments…</T>
+          </p>
+        )}
+        {peers?.incomplete && (
+          <p>
+            <T>Some linked environments could not be checked.</T>
+          </p>
+        )}
+        {peers && peers.linkedOnly.length > 0 && (
+          <p>
+            {gt`Linked only · ${{ names: peers.linkedOnly.join(", ") }}. Connect directly to see their projects.`}
+          </p>
+        )}
+        {needsConnection && (
+          <Link
+            className="inline-block text-foreground underline underline-offset-4"
+            to="/settings/connections"
+          >
+            <T>Manage connections</T>
+          </Link>
+        )}
+        <p>
+          <T>
+            Showing T3 projects. Cockpit stars, PM assignments and tracked work are unavailable.
+          </T>
+        </p>
+      </div>
     </>
   );
 }
@@ -173,7 +136,7 @@ export function CockpitHome({
               <Link
                 className="hover:text-foreground [-webkit-app-region:no-drag]"
                 to="/cockpit"
-                search={{}}
+                search={view.kind === "project" ? { ...search, list: true } : {}}
               >
                 <T>Cockpit</T>
               </Link>
@@ -184,7 +147,7 @@ export function CockpitHome({
               <WorkspaceBreadcrumbSeparator />
               <WorkspaceBreadcrumbItem current>
                 <span className="truncate">
-                  {view.kind === "project" ? view.project.details.title : <T>Project</T>}
+                  {view.kind === "project" ? view.group.title : <T>Project</T>}
                 </span>
               </WorkspaceBreadcrumbItem>
             </>
@@ -196,7 +159,7 @@ export function CockpitHome({
         className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
-          {view.kind === "overview" && <Projects inventory={inventory} />}
+          {view.kind === "overview" && <Projects inventory={inventory} groups={view.groups} />}
           {view.kind === "loading" && (
             <Notice>
               <T>Loading project…</T>
@@ -213,26 +176,34 @@ export function CockpitHome({
           {view.kind === "project" && (
             <>
               <h1 className="break-words text-xl font-semibold tracking-tight">
-                {view.project.details.title}
+                {view.group.title}
               </h1>
-              <p className="mt-1 break-words text-sm text-muted-foreground">
-                {view.project.machine.label}
-              </p>
-              <h2 className="mt-8 text-sm font-medium">
-                <T>Open threads</T>
-              </h2>
-              {view.threads.length === 0 ? (
+              <Checkouts group={view.group} />
+              {view.project.machine.state === "loading" ? (
                 <Notice>
-                  <T>No open threads in this project.</T>
+                  <T>Loading project…</T>
                 </Notice>
+              ) : view.project.machine.state === "offline" ? (
+                <Notice>{gt`${{ machine: view.project.machine.label }} is offline. Threads will appear when it reconnects.`}</Notice>
               ) : (
-                <ul className="mt-2 divide-y border-y">
-                  {view.threads.map((thread) => (
-                    <li key={scopedThreadKey(thread.ref)}>
-                      <ThreadRow thread={thread} />
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <h2 className="mt-8 text-sm font-medium">
+                    <T>Open threads</T>
+                  </h2>
+                  {view.threads.length === 0 ? (
+                    <Notice>
+                      <T>No open threads in this project.</T>
+                    </Notice>
+                  ) : (
+                    <ul className="mt-2 divide-y border-y">
+                      {view.threads.map((thread) => (
+                        <li key={scopedThreadKey(thread.ref)}>
+                          <ThreadRow thread={thread} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
               )}
             </>
           )}

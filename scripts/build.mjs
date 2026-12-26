@@ -27,12 +27,16 @@ const commit = execFileSync(
 ).trim();
 if (commit !== expected) throw new Error(`Unexpected T3 Code commit for ${version}: ${commit}`);
 
-const dest = join(root, "dist");
+// T3 reloads on a change to the selected folder. Tests never replace a desktop build.
+const review = process.argv.includes("--review");
+const testOnly = process.argv.includes("--check");
+const dest = join(root, review ? "dist-review" : "dist");
 if (
+  !testOnly &&
   existsSync(dest) &&
   (!lstatSync(dest).isDirectory() || !existsSync(join(dest, "COCKPIT-LICENSE.txt")))
 ) {
-  throw new Error("Refusing to replace an unrecognized dist directory.");
+  throw new Error(`Refusing to replace an unrecognized build directory at ${dest}.`);
 }
 
 const build = mkdtempSync(join(tmpdir(), "t3cockpit-"));
@@ -62,7 +66,7 @@ try {
   // Run the release's own Vite+ binary so the runner and tests share one module instance.
   env.PATH = join(build, "node_modules/.bin") + delimiter + env.PATH;
   run(web, "vp", "build");
-  if (process.argv.includes("--check")) {
+  if (testOnly || review) {
     run(
       web,
       "vp",
@@ -84,6 +88,12 @@ try {
   if (!matchesPin) throw new Error(`Built frontend is missing T3 version ${env.APP_VERSION}`);
   cpSync(join(build, "LICENSE"), join(output, "T3-CODE-LICENSE.txt"));
   cpSync(join(root, "LICENSE"), join(output, "COCKPIT-LICENSE.txt"));
+  if (!testOnly) install(output);
+} finally {
+  rmSync(build, { recursive: true, force: true });
+}
+
+function install(output) {
   // Keep the last working build available until the new build has succeeded.
   const staging = mkdtempSync(join(root, ".cockpit-output-"));
   const backup = join(staging, "previous");
@@ -104,6 +114,4 @@ try {
   }
   rmSync(staging, { recursive: true, force: true });
   console.log(`Desktop frontend ready at ${dest}`);
-} finally {
-  rmSync(build, { recursive: true, force: true });
 }

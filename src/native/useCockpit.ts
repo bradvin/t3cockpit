@@ -1,50 +1,34 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import {
-  resolveThreadListStatus,
-  type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 
 import { useSnoozeWakeClock } from "~/components/Sidebar.logic";
-import {
-  useAllEnvironmentShellsBootstrapped,
-  useProjects,
-  useVisibleThreadShells,
-} from "~/state/entities";
+import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";
+import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
 import { useEnvironments } from "~/state/environments";
+import { peerLinkEnvironment } from "~/state/peerLinks";
+import { useEnvironmentsWithScope } from "~/state/session";
 import { liveShellEnvironmentIdsAtom } from "~/state/shell";
-import {
-  indexProjects,
-  type Conversation,
-  type Inventory,
-  type Machine,
-} from "../portfolio/projects";
+import { environmentThreadShells } from "~/state/threads";
+import { indexProjects, type Inventory, type Machine } from "../portfolio/projects";
+import { peerCoverage } from "./coverage";
+import { conversations } from "./threads";
 
-function statusFor(status: ThreadListStatus): Conversation["status"] {
-  switch (status) {
-    case "input":
-    case "approval":
-    case "working":
-    case "failed":
-      return status;
-    case "limited":
-      return "failed";
-    case "request":
-      return "input";
-    case "preparing":
-      return "working";
-    default:
-      return "idle";
-  }
-}
+// Names require only thread read access and do not probe linked machines.
+const peerNames = environmentAtomList("cockpit:peer-names", (environmentId) =>
+  peerLinkEnvironment.names({ environmentId, input: {} }),
+);
 
 export function useCockpit(): Inventory {
   const { environments, isReady } = useEnvironments();
   const projects = useProjects();
-  const threads = useVisibleThreadShells();
+  // T3 hides delegated tasks with a listed parent, moved copies and tag-filtered threads.
+  const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const live = useAtomValue(liveShellEnvironmentIdsAtom);
+  const readable = useEnvironmentsWithScope(environments, AuthOrchestrationReadScope);
+  const writable = useEnvironmentsWithScope(environments, AuthOrchestrationOperateScope);
   const now = new Date(useSnoozeWakeClock(threads)).toISOString();
   const machines = new Map<string, Machine>();
   for (const { environmentId, label, connection } of environments) {
@@ -54,32 +38,25 @@ export function useCockpit(): Inventory {
     machines.set(environmentId, {
       label,
       state: online ? "live" : syncing ? "loading" : "offline",
+      readOnly: readable.has(environmentId) && !writable.has(environmentId),
     });
   }
 
-  // Join only direct, live thread summaries. Cached projects remain identifiable while offline.
+  const hosts = environments.filter(
+    (env) => env.connection.phase === "connected" && offersLinkedEnvironments(env.serverConfig),
+  );
+  const ids = hosts.map((env) => env.environmentId).filter((id) => readable.has(id));
+  const names = useAtomValue(peerNames(environmentIdsKey(ids)));
+
   const rows = projects.flatMap((project) => {
     const machine = machines.get(project.environmentId);
     if (!machine || project.archivedAt != null || project.isScratch) return [];
     return [{ ref: scopeProjectRef(project.environmentId, project.id), details: project, machine }];
   });
-  const conversations = threads.flatMap((thread) => {
-    if (
-      thread.archivedAt != null ||
-      thread.settledOverride === "settled" ||
-      effectiveSnoozed(thread, { now })
-    )
-      return [];
-    return [
-      {
-        project: scopeProjectRef(thread.environmentId, thread.projectId),
-        ref: scopeThreadRef(thread.environmentId, thread.id),
-        title: thread.title,
-        branch: thread.branch,
-        updatedAt: thread.updatedAt,
-        status: statusFor(resolveThreadListStatus(thread)),
-      },
-    ];
-  });
-  return { ready: isReady && bootstrapped, machines, projects: indexProjects(rows, conversations) };
+  return {
+    ready: isReady && bootstrapped,
+    machines,
+    peers: peerCoverage(machines, names, hosts.length),
+    projects: indexProjects(rows, conversations(threads, now)),
+  };
 }

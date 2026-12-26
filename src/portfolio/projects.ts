@@ -1,8 +1,8 @@
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
-import type { ProjectFaviconProject } from "~/components/ProjectFavicon";
+import { projectKey } from "@t3tools/client-runtime/state/entities";
+import type { ScopedProjectRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { describeGroup, repositoryKey, type ProjectDetails } from "../native/repositories";
 
-export type CockpitSearch = { env?: string; project?: string };
+export type CockpitSearch = { env?: string; project?: string; list?: true };
 
 function validId(value: unknown): string {
   return typeof value === "string" && value.length <= 512 && value.trim() === value ? value : "";
@@ -10,13 +10,16 @@ function validId(value: unknown): string {
 
 export function cockpitSearch(raw: Record<string, unknown>): CockpitSearch {
   if (raw.env === undefined && raw.project === undefined) return {};
-  // A malformed or partial bookmark must never select a different project.
-  return { env: validId(raw.env), project: validId(raw.project) };
+  // Keep the selected copy when returning to the list, without any persisted preferences.
+  const env = validId(raw.env);
+  const project = validId(raw.project);
+  return raw.list === true && env && project ? { env, project, list: true } : { env, project };
 }
 
 export type Machine = {
   label: string;
   state: "live" | "loading" | "offline";
+  readOnly?: boolean;
 };
 
 export type Conversation = {
@@ -24,70 +27,191 @@ export type Conversation = {
   title: string;
   branch: string | null;
   updatedAt: string;
-  status: "input" | "approval" | "working" | "failed" | "idle";
+  status: "input" | "approval" | "working" | "queued" | "failed" | "idle" | "completed";
 };
 
-export type Project = {
+// Only a verified private source can supply these facts. T3 project and thread pins are unrelated.
+type ProjectFacts = {
+  starred: boolean;
+  pmThreadId: ThreadId | null;
+  work?: "review" | "blocked" | "working" | "failed" | "queued" | "ready";
+};
+
+export type ProjectSource = {
   ref: ScopedProjectRef;
-  details: ProjectFaviconProject;
+  details: ProjectDetails;
   machine: Machine;
+  facts?: ProjectFacts;
+};
+
+const priority = [
+  "attention",
+  "working",
+  "blocked",
+  "failed",
+  "queued",
+  "ready",
+  "idle",
+  "finished",
+  "loading",
+  "offline",
+] as const;
+type State = (typeof priority)[number];
+
+export type Project = ProjectSource & {
   threads: Conversation[];
   attention: number;
+  state: State;
+};
+
+export type ProjectGroup = {
+  key: string;
+  title: string;
+  copies: Project[];
+  target: Project;
+  machine: string | null;
+  attention: number;
+  state: State;
+  threadCount: number;
 };
 
 export type Inventory = {
   ready: boolean;
   machines: ReadonlyMap<string, Machine>;
   projects: readonly Project[];
+  peers?: { linkedOnly: string[]; incomplete: boolean; loading: boolean };
 };
 
 function needsAttention(thread: Conversation) {
   return thread.status === "input" || thread.status === "approval";
 }
 
+function summarize(source: ProjectSource, threads: Conversation[]): Project {
+  const { machine, facts } = source;
+  const work = facts?.work;
+  let attention = work === "review" ? 1 : 0;
+  let latest: Conversation | undefined;
+  let working = work === "working";
+  let queued = work === "queued";
+  for (const thread of threads) {
+    if (needsAttention(thread)) attention++;
+    if (thread.status === "working") working = true;
+    if (thread.status === "queued") queued = true;
+    if (thread.ref.threadId === facts?.pmThreadId) continue;
+    if (!latest || thread.updatedAt > latest.updatedAt) latest = thread;
+  }
+  let state: State = "idle";
+  if (machine.state !== "live") state = machine.state;
+  else if (attention > 0) state = "attention";
+  else if (working) state = "working";
+  else if (work === "blocked" || work === "failed") state = work;
+  else if (queued) state = "queued";
+  else if (work === "ready") state = "ready";
+  else if (latest?.status === "failed") state = "failed";
+  // Without the PM binding and work inventory, a completed thread proves nothing else.
+  else if (facts && latest?.status === "completed" && !machine.readOnly) state = "finished";
+  return { ...source, threads, attention, state };
+}
+
 export function indexProjects(
-  projects: readonly Pick<Project, "ref" | "details" | "machine">[],
+  projects: readonly ProjectSource[],
   threads: readonly (Conversation & { project: ScopedProjectRef })[],
 ): Project[] {
-  const byProject = new Map<string, Project>();
-  for (const project of projects) {
-    byProject.set(scopedProjectKey(project.ref), { ...project, threads: [], attention: 0 });
-  }
+  const byProject = new Map<string, Conversation[]>();
   for (const thread of threads) {
-    const owner = byProject.get(scopedProjectKey(thread.project));
-    if (
-      !owner ||
-      owner.machine.state !== "live" ||
-      owner.ref.environmentId !== thread.ref.environmentId
-    )
-      continue;
-    owner.threads.push(thread);
-    if (needsAttention(thread)) owner.attention++;
+    if (thread.project.environmentId !== thread.ref.environmentId) continue;
+    const key = projectKey(thread.project);
+    const list = byProject.get(key);
+    if (list) list.push(thread);
+    else byProject.set(key, [thread]);
   }
-  return [...byProject.values()].sort(
-    (a, b) =>
-      b.attention - a.attention ||
-      a.details.title.localeCompare(b.details.title) ||
-      a.machine.label.localeCompare(b.machine.label),
+  return projects.map((project) =>
+    summarize(
+      project,
+      project.machine.state === "live" ? (byProject.get(projectKey(project.ref)) ?? []) : [],
+    ),
   );
 }
 
+function byUrgency(a: Project, b: Project) {
+  return priority.indexOf(a.state) - priority.indexOf(b.state) || b.attention - a.attention;
+}
+
+function matches({ ref }: Project, search: CockpitSearch) {
+  return ref.environmentId === search.env && ref.projectId === search.project;
+}
+
+export function groupProjects(
+  projects: readonly Project[],
+  search: CockpitSearch,
+  starredOnly = false,
+) {
+  const members = new Map<string, Project[]>();
+  let hiddenAttention = 0;
+  for (const project of projects) {
+    const repository = repositoryKey(project.details);
+    const key = repository ? "repo:" + repository : "project:" + projectKey(project.ref);
+    const copies = members.get(key);
+    if (copies) copies.push(project);
+    else members.set(key, [project]);
+    if (starredOnly && !project.facts?.starred) hiddenAttention += project.attention;
+  }
+
+  const groups: ProjectGroup[] = [];
+  for (const [key, copies] of members) {
+    const starred = copies.filter((copy) => copy.facts?.starred);
+    if (starredOnly && starred.length === 0) continue;
+    // Keep the order stable as attention moves between machines.
+    copies.sort(
+      (a, b) =>
+        a.machine.label.localeCompare(b.machine.label) ||
+        a.details.workspaceRoot.localeCompare(b.details.workspaceRoot) ||
+        projectKey(a.ref).localeCompare(projectKey(b.ref)),
+    );
+    const visible = starredOnly ? starred : copies;
+    const urgent = visible.toSorted(byUrgency)[0]!;
+    const first = starred.length ? starred.toSorted(byUrgency)[0]! : urgent;
+    const target = copies.find((copy) => matches(copy, search)) ?? first;
+    const shared = copies.some((copy) => copy.ref.environmentId !== first.ref.environmentId);
+    groups.push({
+      key,
+      title: describeGroup(copies.map((copy) => copy.details)),
+      copies,
+      target,
+      machine: shared ? null : first.machine.label,
+      attention: visible.reduce((sum, copy) => sum + copy.attention, 0),
+      state: urgent.state,
+      threadCount: visible.reduce((sum, copy) => sum + copy.threads.length, 0),
+    });
+  }
+  groups.sort(
+    (a, b) =>
+      priority.indexOf(a.state) - priority.indexOf(b.state) ||
+      b.attention - a.attention ||
+      a.title.localeCompare(b.title) ||
+      a.key.localeCompare(b.key),
+  );
+  return { groups, hiddenAttention };
+}
+
 export function projectView({ projects, machines, ready }: Inventory, search: CockpitSearch) {
-  if (search.env === undefined && search.project === undefined) {
-    return { kind: "overview" } as const;
+  const { groups } = groupProjects(projects, search);
+  if (search.list || (search.env === undefined && search.project === undefined)) {
+    return { kind: "overview", groups } as const;
   }
   if (!search.env || !search.project) return { kind: "missing" } as const;
-  const machine = machines.get(search.env);
-  if (machine?.state === "offline") return { kind: "offline", machine } as const;
-  if (machine?.state === "loading" || (!machine && !ready)) return { kind: "loading" } as const;
-  const project = projects.find(
-    ({ ref }) => ref.environmentId === search.env && ref.projectId === search.project,
-  );
-  if (!machine || !project) return { kind: "missing" } as const;
+  const group = groups.find(({ target }) => matches(target, search));
+  if (!group) {
+    const machine = machines.get(search.env);
+    if (machine?.state === "offline") return { kind: "offline", machine } as const;
+    if (machine?.state === "loading" || (!machine && !ready)) return { kind: "loading" } as const;
+    return { kind: "missing" } as const;
+  }
+  const project = group.target;
   const threads = project.threads.toSorted(
     (a, b) =>
       Number(needsAttention(b)) - Number(needsAttention(a)) ||
       b.updatedAt.localeCompare(a.updatedAt),
   );
-  return { kind: "project", project, threads } as const;
+  return { kind: "project", group, project, threads } as const;
 }

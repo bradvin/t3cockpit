@@ -14,10 +14,10 @@ const projectId = ProjectId.make("shared");
 const threadId = ThreadId.make("review");
 const search = { env: studio, project: projectId };
 
-function fixture(state: Machine["state"] = "live"): Inventory {
+function fixture(state: Machine["state"] = "live", grouped = false): Inventory {
   const machines = new Map<string, Machine>([
     [laptop, { label: "Laptop", state: "live" }],
-    [studio, { label: "Studio", state }],
+    [studio, { label: "Studio", state, readOnly: grouped }],
   ]);
   const projects = [laptop, studio].map((environmentId) => ({
     ref: scopeProjectRef(environmentId, projectId),
@@ -25,7 +25,17 @@ function fixture(state: Machine["state"] = "live"): Inventory {
     details: {
       environmentId,
       title: "Library",
-      workspaceRoot: "/library",
+      workspaceRoot: environmentId === laptop ? "/library" : "/projects/library",
+      repositoryIdentity: grouped
+        ? {
+            canonicalKey: "example.org/team/library",
+            locator: {
+              source: "git-remote" as const,
+              remoteName: "origin",
+              remoteUrl: "https://example.org/team/library",
+            },
+          }
+        : null,
       faviconPath: null,
       projectIcon: null,
     },
@@ -35,15 +45,15 @@ function fixture(state: Machine["state"] = "live"): Inventory {
     ref: scopeThreadRef(ref.environmentId, threadId),
     title: ref.environmentId === studio ? "Waiting on Studio" : "Laptop only",
     branch: "main",
-    status: "input" as const,
+    status: grouped && ref.environmentId === laptop ? ("working" as const) : ("input" as const),
     updatedAt: "2026-12-26T12:00:00Z",
   }));
   return { ready: true, machines, projects: indexProjects(projects, threads) };
 }
 
-function Dashboard() {
+function Dashboard({ inventory = fixture() }: { inventory?: Inventory }) {
   const query = useLocation({ select: (location) => location.search });
-  return <CockpitHome inventory={fixture()} search={cockpitSearch(query)} />;
+  return <CockpitHome inventory={inventory} search={cockpitSearch(query)} />;
 }
 
 it("keeps the exact environment and project through a native thread visit, Back and reload", async () => {
@@ -71,18 +81,84 @@ it("keeps the exact environment and project through a native thread visit, Back 
 
 it("does not open stale cached threads or substitute another environment while reconnecting", async () => {
   const view = (state: Machine["state"]) => (
-    <CockpitHome inventory={fixture(state)} search={search} />
+    <CockpitHome inventory={fixture(state, true)} search={search} />
   );
   await using screen = await render(view("live"));
   await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
   await screen.rerender(view("offline"));
   await expect.element(screen.getByText(/Studio is offline/)).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: /Laptop.*library/ })).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Laptop only");
   expect(screen.container.textContent).not.toContain("Waiting on Studio");
   await screen.rerender(view("loading"));
   await expect.element(screen.getByText(/Loading project/)).toBeVisible();
   expect(screen.container.textContent).not.toContain("Laptop only");
   await screen.rerender(view("live"));
   await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
+});
+
+it("shows one repository row and selects the urgent checkout until another is explicitly chosen", async () => {
+  const inventory = fixture("live", true);
+  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  const router = screen.router!;
+  const group = screen.getByRole("link", { name: /Library.*Needs attention/ });
+  await expect.element(group).toBeVisible();
+  expect(screen.container.querySelectorAll("ul > li")).toHaveLength(1);
+  expect(screen.container.textContent).not.toMatch(/Laptop|Studio/);
+  await group.click();
+  await expect.element(screen.getByText("Waiting on Studio")).toBeVisible();
+  expect(router.state.location.search).toEqual(search);
+  await expect
+    .element(screen.getByRole("link", { name: /Studio.*Read only.*projects\/library/ }))
+    .toHaveAttribute("aria-current", "page");
+  await screen.getByRole("link", { name: /Laptop.*library/ }).click();
+  await expect.element(screen.getByText("Laptop only")).toBeVisible();
+  await screen.getByRole("link", { name: "Cockpit" }).click();
+  await group.click();
+  await expect.element(screen.getByText("Laptop only")).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Waiting on Studio");
+  await screen.getByRole("link", { name: /Laptop only.*Working/ }).click();
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/laptop/review"));
+});
+
+it("keeps a reconnecting machine visible even without cached projects after startup", async () => {
+  const inventory = fixture("loading", true);
+  inventory.projects = inventory.projects.filter((p) => p.ref.environmentId === laptop);
+  await using screen = await render(<Dashboard inventory={inventory} />, { router: "/cockpit" });
+  await expect.element(screen.getByText(/Connecting.*Studio/)).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Manage connections" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: /Library.*Laptop/ })).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Waiting on Studio");
+});
+
+it("shows missing peer coverage and links to Connections without inventing a checkout", async () => {
+  const peers = { linkedOnly: ["Server"], loading: false, incomplete: true };
+  await using screen = await render(<Dashboard inventory={{ ...fixture("live", true), peers }} />, {
+    router: "/cockpit",
+  });
+  await expect.element(screen.getByText(/Linked only.*Server/)).toBeVisible();
+  await expect.element(screen.getByText(/could not be checked/)).toBeVisible();
+  expect(screen.container.querySelectorAll("ul > li")).toHaveLength(1);
+  await screen.getByRole("link", { name: "Manage connections" }).click();
+  await vi.waitFor(() =>
+    expect(screen.router!.state.location.pathname).toBe("/settings/connections"),
+  );
+});
+
+it("distinguishes identical machine labels and checkout paths by their scoped IDs", async () => {
+  const inventory = fixture("live", true);
+  inventory.projects = inventory.projects.map((copy) => ({
+    ...copy,
+    machine: { ...copy.machine, label: "Build server" },
+    details: { ...copy.details, workspaceRoot: "/work/library" },
+  }));
+  await using screen = await render(<CockpitHome inventory={inventory} search={search} />);
+  await expect
+    .element(screen.getByRole("link", { name: /Build server.*studio:shared/ }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: /Build server.*laptop:shared/ }))
+    .toBeVisible();
 });
 
 it("distinguishes loading from empty, and rejects incomplete or malformed bookmarks", async () => {
