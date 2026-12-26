@@ -1,28 +1,36 @@
 # t3cockpit
 
-A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. Look for **Cockpit** above **Search** in the left sidebar. T3 still opens your usual chat or draft. Select **Cockpit** to see which projects need a decision, then open a conversation in T3's own chat. Opening a thread leaves questions and permissions unanswered.
+A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Click the Cockpit label to return to the dashboard. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
 
-## Find a checkout
+## Find work that needs attention
 
-Cockpit groups projects by T3's repository identity. A single environment appears beside the project name. A repository on several machines appears once, with the machines and checkout paths listed on its project page. Projects without a shared identity stay separate. T3's own sidebar preferences stay unchanged.
+Search the sidebar or filter the dashboard by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
 
-The first visit opens the checkout with the most urgent work. A question or approval takes priority over activity. Use **Environments** to change checkouts. Back, reload and the Cockpit breadcrumb preserve the selection. If the selected machine disconnects, its thread links stay hidden until it reconnects. You can still choose another available checkout.
+Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project to see every checkout and path. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
 
-Cockpit reads T3's live project and thread lists. Linked machines can supply names without a project list. Use **Settings → Connections** to connect directly. The dashboard shows all available projects while private Cockpit stars, PM assignments, tracked work and scheduled check-ins remain in the standalone cockpit. T3 pins do not identify a PM or a starred project.
+The workflow inbox links to T3’s pending questions. Project history shows runs associated with the selected project on that machine. Follow a link to inspect the evidence and respond in T3. Opening Cockpit sends no answers and starts no agent.
 
-## Read a PM brief
+## Work with a PM
 
-Open a project, select its checkout and choose a top-level conversation in **PM brief preview**. Pick the PM thread you recognize. This selection lasts only while you are on the page. It starts no turn and changes no assignments or pins.
+1. Select a checkout and choose a top-level conversation in **PM brief preview**. To start fresh, use **Draft new PM**, check the environment, model and permissions in T3, then send the draft yourself.
+2. Choose **Use as my PM** to remember a conversation on this device. **Forget PM** removes the shortcut. Neither changes T3 pins, shared PM assignments or schedules.
+3. Read **Goal**, **Next** and **Watch** from labeled lines in completed replies. Each line shows its turn and time. Choose **Open conversation** for context. **Earlier reply** flags older information. A brief cannot establish approval or completion.
+4. Use the PM actions to draft a question about priorities, blockers, issues or progress, or start a project document interview or review. Check the text and send in T3. An existing composer draft is preserved. Confirm proposed edits in the conversation.
 
-**Goal**, **Next** and **Watch** come from labeled lines in the completed replies T3 has loaded. Each line shows its turn and time. **Earlier reply** means a newer reply or turn exists. A new plan clears an older warning unless the PM repeats it. **No recent update** means the loaded replies contain no applicable line. Choose **Open conversation** to see the context. A brief never establishes approval or completion.
+**Tracked work** saves a brief or issue URL. Use **Draft thread** to open the brief in T3, or tick it off and reopen or remove it later. Tracking alone starts no work. Stars, tracked work and PM shortcuts live in local storage, separate from private records. Keep secrets out of briefs.
 
-The private cockpit remains responsible for assigning or replacing a PM, starting work and scheduling checks. The pinned T3 [project update contract](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/packages/contracts/src/project.ts) lacks a revision-checked PM field. The packaged [desktop request policy](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/desktop/src/window/RemoteRequestHeaders.ts#L88) strips the origin on loopback requests, so the private service cannot verify it. The preview reads directly from T3.
+## Run an optional feature workflow
 
-## Check for existing schedules
+1. Enable T3 Workflows on the chosen machine. Expand **Feature workflow** on a tracked item. Review [cockpit-feature.ts](workflows/cockpit-feature.ts), then use **Copy definition** and **Open definitions** to add that file in T3. Preserve other definitions. The workflow has no triggers.
+2. Reopen the item. Cockpit checks the source, loaded revision, version and triggers before offering **Copy command**. Review the command and run it in a POSIX shell with the T3 CLI on that machine. Shell history can retain the brief. Each tracked item has a stable start key. Check T3’s run history before retrying.
+3. Intake waits for a decision before spending model credits. Choosing **Plan** starts a planning turn. Verify the environment, checkout path, plan and permissions before **Proceed**. Implementation uses the project root. T3 queues this workflow per environment and project. A reported commit leads to a separate QA conversation. A matching QA report leads to a final review.
+4. Verify the actual checkout, clean Git revision, tests and QA evidence independently. T3 targets the project root by ID. The supplied path is a prompt constraint, and the reported SHA is a claim. The workflow records a review candidate only. It grants no permission to publish, merge or deploy.
 
-Select a conversation in **PM brief preview** to see T3 tasks bound to that thread in the selected project and environment. Select a task title to inspect it in T3 settings. A dispatch status describes sending the task. It cannot establish that the work finished. An empty list says nothing about private PM check-ins, tasks that create new threads or other machines.
+## Schedules and private operations
 
-The desktop only reads schedules. The private cockpit remains the sole PM scheduler. Check there before scheduling similar work in T3. No migration, background model turn or automatic reply runs when you open this view.
+Open a PM conversation’s schedule links to inspect T3 tasks for that thread. Dispatch status describes sending a task. It cannot establish that work finished. Check the existing private scheduler before setting up similar tasks.
+
+The private service still owns unattended PM check-ins, shared assignments, protected approvals, site reservations, candidate verification, audit records and private browser access. No data migration runs on startup. The [project contract](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/packages/contracts/src/project.ts) lacks a revision-checked PM field. The [desktop request policy](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/desktop/src/window/RemoteRequestHeaders.ts#L88) prevents the private service from verifying the loopback origin.
 
 Checked builds test the pinned server using in-memory fixtures. The [scheduled task probe](integration/check-in.test.patch) reproduces a send after an unreadable queue. The [workflow test](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/Workflows.test.ts#L1547-L1582) demonstrates extra correction turns. [Continuing a thread](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/WorkflowAgentThreads.ts#L181-L207) also keeps its permissions. Recheck these limits on upgrades. Unattended checks require enforced read-only assessment, a separate action limit, verifiable receipts and recovery without replay.
 
@@ -59,7 +67,7 @@ npm test
 
 Use `npm test` while developing. It builds in a temporary directory, runs the server and browser tests and checks the T3 workspace. It leaves the desktop build untouched.
 
-When you are ready to switch, save unsent work and run `npm run build`. It replaces the single `dist/` folder only after a successful build. T3 reloads the window if it watches that folder. If you previously used a review folder, select `dist/` once in **View → Use Custom Frontend…**.
+For a checked desktop build, save unsent work and run `npm run build -- --verify`. It runs the same checks against the exact output it installs. It replaces the single `dist/` folder only after a successful build. T3 reloads the window if it watches that folder. If you previously used a review folder, select `dist/` once in **View → Use Custom Frontend…**.
 
 For an upstream update, review the new tag and commit together, recheck the navigation patch, then test desktop navigation and restore before switching.
 

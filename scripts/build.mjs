@@ -29,8 +29,8 @@ const commit = execFileSync(
 if (commit !== expected) throw new Error(`Unexpected T3 Code commit for ${version}: ${commit}`);
 
 // T3 reloads on a change to the selected folder. Tests never replace a desktop build.
-const { values: { check: testOnly } } = parseArgs({
-  options: { check: { type: "boolean" } },
+const { values: { check: testOnly, verify } } = parseArgs({
+  options: { check: { type: "boolean" }, verify: { type: "boolean" } },
 });
 const dest = join(root, "dist");
 if (
@@ -69,7 +69,7 @@ try {
   // Run the release's own Vite+ binary so the runner and tests share one module instance.
   env.PATH = join(build, "node_modules/.bin") + delimiter + env.PATH;
   run(web, "vp", "build");
-  if (testOnly) {
+  if (testOnly || verify) {
     // Only the disposable workspace receives contract tests and simulated agents.
     run(build, "git", "apply", "--whitespace=error", join(root, "integration/feature.test.patch"));
     cpSync(join(root, "workflows/cockpit-feature.ts"),
