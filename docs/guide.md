@@ -52,6 +52,10 @@ Workflow questions link directly to the run in T3. Project history shows runs as
 
 Both setup actions remain available under **Ask PM → Setup**. They ask for proposals and leave file and schedule changes for review. Changing these preferences leaves files and schedules untouched.
 
+**Set up check-ins** asks the PM to propose a routine that advances one step of approved work per run. Review the scope and permitted actions before enabling it. A run might edit local files and run tests, answer a question using an earlier decision or follow up on stalled work. It should verify the result and leave the next step for the following run. **Check progress** remains a status request.
+
+Check-ins run the saved prompt with the thread’s permissions. Review existing routines individually. Updating Cockpit leaves their prompts unchanged.
+
 **Tracked work** saves a brief or issue URL. Use **Draft thread** to open the brief in T3, or tick it off and reopen or remove it later. Tracking alone starts no work. Stars, tracked work and PM shortcuts live in local storage. Keep secrets out of briefs.
 
 ## Run an optional feature workflow
@@ -67,4 +71,6 @@ Expand **Schedules** for the selected PM thread, or for the project when no PM i
 
 ### Limits on unattended work
 
-Checked builds test the pinned server using in-memory fixtures. The [scheduled task probe](../integration/check-in.test.patch) reproduces a send after an unreadable queue. The [workflow test](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/Workflows.test.ts#L1547-L1582) demonstrates extra correction turns. [Continuing a thread](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/WorkflowAgentThreads.ts#L181-L207) also keeps its permissions. Recheck these limits on upgrades. Unattended checks require enforced read-only assessment, a separate action limit, verifiable receipts and recovery without replay.
+The prompt describes what the PM should do. T3 permissions determine what it can do. A prompt alone cannot enforce an action limit or guarantee that a retry is safe.
+
+Checked builds test the pinned server using in-memory fixtures. The [scheduled task probe](../integration/check-in.test.patch) reproduces a send after an unreadable queue. The [workflow test](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/Workflows.test.ts#L1547-L1582) demonstrates extra correction turns. [Continuing a thread](https://github.com/pingdotgg/t3code/blob/a24bb3dee8a3b8af863e6ad610e0fb999738b82f/apps/server/src/workflows/WorkflowAgentThreads.ts#L181-L207) also keeps its permissions. Recheck these limits on upgrades. For actions that cannot safely repeat, use an independently enforced action limit, verifiable receipts and recovery without replay.
