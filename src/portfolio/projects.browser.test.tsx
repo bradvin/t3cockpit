@@ -432,3 +432,64 @@ it("removes stale requests and leaves unlinked workflow questions accessible", a
     expect(screen.router!.state.location.search).toEqual({ env: laptop, run: "gate" }),
   );
 });
+
+it("keeps the global Inbox count above filtered projects and clears the checkout on click", async () => {
+  const { SidebarProvider } = await import("~/components/ui/sidebar");
+  const { CockpitProjects } = await import("./CockpitNavigation");
+  const sidebar = (inventory: Inventory) => (
+    <SidebarProvider>
+      <CockpitProjects inventory={inventory} />
+    </SidebarProvider>
+  );
+  const inventory = fixture();
+  const laptopCopy = inventory.projects[0]!;
+  inventory.projects = [
+    { ...laptopCopy, threads: [{ ...laptopCopy.threads[0]!, status: "completed", unread: true }] },
+    inventory.projects[1]!,
+  ];
+  await using screen = await render(sidebar(inventory), {
+    router: "/cockpit?env=studio&project=shared",
+  });
+  const inbox = screen.getByRole("link", { name: /Inbox\s*2/ });
+  expect(screen.container.querySelector("nav a")).toBe(inbox.element());
+  expect(inbox.element().getAttribute("aria-current")).toBeNull();
+  await screen.getByRole("searchbox").fill("unmatched");
+  await expect.element(inbox).toBeVisible();
+  await inbox.click();
+  await vi.waitFor(() => expect(screen.router!.state.location.href).toBe("/cockpit"));
+  await expect.element(inbox).toHaveAttribute("aria-current", "page");
+  await screen.rerender(sidebar(fixture("offline", true)));
+  await expect.element(screen.getByRole("link", { name: /Inbox\s*0/ })).toBeVisible();
+});
+
+it("lists every unsent draft for just the selected checkout and resumes the original draft", async () => {
+  const { DraftId, useComposerDraftStore } = await import("~/composerDraftStore");
+  const initial = useComposerDraftStore.getState();
+  using stack = new DisposableStack();
+  stack.defer(() => useComposerDraftStore.setState(initial, true));
+  const add = (id: string, prompt: string, env = studio, project = projectId) => {
+    const draftId = DraftId.make(id);
+    initial.setProjectDraftThreadId(scopeProjectRef(env, project), draftId, {
+      threadId: ThreadId.make(id),
+      createdAt: id === "newer" ? "2026-01-02T00:00:00Z" : "2026-01-01T00:00:00Z",
+    });
+    initial.setPrompt(draftId, prompt);
+    return draftId;
+  };
+  add("older", "First draft");
+  const current = add("newer", "Second draft\nMore detail");
+  add("foreign", "Other machine", laptop);
+  add("neighbor", "Other project", studio, ProjectId.make("different"));
+  add("blank", "");
+  initial.markDraftThreadPromoting(add("sent", "Already sent"), scopeThreadRef(studio, threadId));
+  await using screen = await render(
+    <CockpitHome inventory={fixture("live", true)} search={search} />,
+  );
+  await expect.element(screen.getByRole("heading", { name: /Draft threads\s*2/ })).toBeVisible();
+  const text = screen.container.textContent!;
+  expect(text).not.toMatch(/Other machine|Other project|Already sent|More detail/);
+  expect(text.indexOf("Second draft")).toBeLessThan(text.indexOf("First draft"));
+  await screen.getByRole("link", { name: "Second draft" }).click();
+  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/draft/newer"));
+  expect(initial.getComposerDraft(current)?.prompt).toBe("Second draft\nMore detail");
+});

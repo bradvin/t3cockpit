@@ -1,5 +1,6 @@
 import { Tracked } from "../work/Tracked";
 import { ProjectTools } from "../work/Actions";
+import { ProjectDrafts } from "./ProjectDrafts";
 import { InboxFeed } from "./InboxFeed";
 import { Inbox } from "../work/Inbox";
 import { Link } from "@tanstack/react-router";
@@ -190,6 +191,7 @@ function ProjectBody({
     <div className="mt-5 grid items-start gap-7 border-t pt-5 @min-[900px]:grid-cols-[minmax(0,1fr)_19rem] @min-[900px]:gap-10">
       <div className="min-w-0 space-y-7">
         <BriefPanel selection={selection} />
+        <ProjectDrafts project={project.ref} />
         <section>
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <T>Open threads</T>

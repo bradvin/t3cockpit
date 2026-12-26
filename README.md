@@ -1,6 +1,6 @@
 # t3cockpit
 
-A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Click the Cockpit label to return to the inbox. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
+A project dashboard inside [T3 Code](https://github.com/pingdotgg/t3code) desktop. The **Cockpit** switch at the top of the sidebar toggles between projects and T3’s usual threads. Choose **Inbox** above the project search to return to the inbox. Its count includes both items needing attention and unread replies across connected projects. The desktop uses T3’s own connections, conversations, composer, permissions and workflows. No separate Cockpit server is required.
 
 ## Clear the inbox
 
@@ -17,6 +17,10 @@ Use the row link for attachments, existing T3 drafts, child requests, multiple p
 Choose **Projects** to see the directory. Search the sidebar or filter the directory by **All**, **Needs attention** or **Starred**. The sidebar lists the non-archived, non-scratch projects that T3 can see. A linked machine may supply only its name. Connect it directly in **Settings → Connections** to see its projects.
 
 Copies with the same repository identity share one row. A machine name appears only for projects on one machine. Open a project and expand **Environments** to switch checkouts. The current machine and path stay visible, along with any other machines that need attention. A question or approval takes priority over activity. **Starred** opens a starred copy. Selecting a checkout keeps its environment and project together when you open a thread. An unavailable checkout stays unavailable until it reconnects.
+
+In Cockpit mode, click the project name in a thread’s breadcrumb to return to that checkout’s landing page. With Cockpit off, the same button starts a new thread as usual.
+
+**Draft threads** appears above **Open threads** when the selected checkout has unsent T3 drafts. Select a draft to resume it in the composer. The list follows T3’s sidebar, including drafts with only attachments or a terminal. It excludes empty composers and drafts already sent.
 
 **Open threads** lists questions and approvals first. **Project activity** sits beside the threads on wide screens and below them on smaller screens. Expand **Tracked work** or **Schedules** for details. Failed dispatches are visible even when schedules are collapsed.
 

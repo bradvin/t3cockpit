@@ -1,7 +1,9 @@
-import { useThreadRouteRef } from "~/hooks/useThreadRouteTarget";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { inboxItems } from "./inboxItems";
+import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { GaugeIcon, SearchIcon, StarIcon } from "lucide-react";
+import { GaugeIcon, InboxIcon, SearchIcon, StarIcon } from "lucide-react";
 import { useState } from "react";
 import { useSidebarMobile } from "~/components/ui/sidebar";
 import { Switch } from "~/components/ui/switch";
@@ -25,7 +27,7 @@ export function CockpitNavigation() {
       <Link
         to="/cockpit"
         search={{}}
-        aria-current={active ? "page" : undefined}
+        activeOptions={{ exact: true }}
         onClick={() => {
           setEnabled(true);
           close();
@@ -85,21 +87,24 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const loc = useLocation();
-  const thread = useThreadRouteRef();
-  const active =
-    thread &&
-    inventory.projects.find(
-      (p) =>
-        p.ref.environmentId === thread.environmentId &&
-        p.threads.some((t) => t.ref.threadId === thread.threadId),
-    );
-  const search = cockpitSearch(
-    loc.pathname === "/cockpit"
-      ? loc.search
-      : active
-        ? { env: active.ref.environmentId, project: active.ref.projectId }
-        : {},
+  const target = useThreadRouteTarget();
+  const draft = useComposerDraftStore((store) =>
+    target?.kind === "draft" ? store.draftThreadsByThreadKey[target.draftId] : undefined,
   );
+  const active =
+    target?.kind === "server"
+      ? inventory.projects.find(
+          (p) =>
+            p.ref.environmentId === target.threadRef.environmentId &&
+            p.threads.some((t) => t.ref.threadId === target.threadRef.threadId),
+        )?.ref
+      : draft;
+  const onCockpit = /^\/cockpit\/?$/.test(loc.pathname);
+  const search = cockpitSearch(
+    onCockpit ? loc.search : active ? { env: active.environmentId, project: active.projectId } : {},
+  );
+  const inboxSelected = onCockpit && !search.list && search.project === undefined;
+  const inboxCount = inventory.ready ? inboxItems(inventory).length : null;
   const [query, setQuery] = useState("");
   const [stars] = useStars();
   const { groups } = groupProjects(inventory.projects, search);
@@ -110,6 +115,25 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
   );
   return (
     <nav aria-label={gt`Cockpit projects`} className="min-w-0 pb-3">
+      <Link
+        to="/cockpit"
+        search={{}}
+        activeOptions={{ exact: true }}
+        className={cn(
+          "mb-2 flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-sidebar-row-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+          inboxSelected &&
+            "bg-info/15 text-foreground ring-1 ring-inset ring-info/20 dark:bg-info/25",
+        )}
+        onClick={() => {
+          if (isMobile) setOpenMobile(false);
+        }}
+      >
+        <InboxIcon aria-hidden className="size-4 shrink-0" />
+        <T>Inbox</T>
+        <span className="ml-auto rounded-full bg-muted px-2 text-xs leading-5 tabular-nums">
+          {inboxCount ?? "…"}
+        </span>
+      </Link>
       <label className="mx-1 mb-3 flex items-center gap-2 rounded-lg border bg-background px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring">
         <SearchIcon className="size-4" />
         <input
@@ -135,6 +159,7 @@ export function CockpitProjects({ inventory }: { inventory: Inventory }) {
             key={group.key}
             to="/cockpit"
             search={{ env: ref.environmentId, project: ref.projectId }}
+            activeOptions={{ exact: true }}
             aria-current={selected ? "page" : undefined}
             title={group.title}
             className={cn(

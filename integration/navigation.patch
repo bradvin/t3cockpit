@@ -89,3 +89,91 @@
 +        ...(options?.exactCheckout ? { environmentSelection: "manual" as const } : {}),
          branch: options?.branch ?? null,
          worktreePath: options?.worktreePath ?? null,
+--- a/apps/web/src/components/chat/ChatHeader.tsx
++++ b/apps/web/src/components/chat/ChatHeader.tsx
+@@ -16,4 +16,6 @@
+   squashAtomCommandFailure,
+ } from "@t3tools/client-runtime/state/runtime";
++import { Link } from "@tanstack/react-router";
++import { useCockpitMode } from "../../cockpit/portfolio/preferences";
+ import { T, useGT, Var } from "gt-react";
+ import { ChevronDownIcon } from "lucide-react";
+@@ -102,4 +104,14 @@
+       : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+     : undefined;
++  const [cockpit] = useCockpitMode();
++  const cockpitProject =
++    cockpit && activeProject && !activeProject.isScratch && activeProject.archivedAt == null
++      ? activeProject
++      : null;
++  const projectAction = cockpitProject
++    ? gt`Open ${{ project: activeProjectName }} in Cockpit`
++    : gt`New thread in ${{ project: activeProjectName }}`;
++  const projectClass =
++    "inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
+   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
+@@ -292,18 +304,21 @@
+               <SharedTooltipTrigger
+                 render={
+-                  <button
+-                    type="button"
+-                    aria-label={gt`New thread in ${{ project: activeProjectName }}`}
+-                    onClick={onNewThreadInProject}
+-                    className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+-                  />
++                  cockpitProject ? (
++                    <Link
++                      to="/cockpit"
++                      search={{ env: cockpitProject.environmentId, project: cockpitProject.id }}
++                      aria-label={projectAction}
++                      className={projectClass}
++                    />
++                  ) : (
++                    <button
++                      type="button"
++                      aria-label={projectAction}
++                      onClick={onNewThreadInProject}
++                      className={projectClass}
++                    />
++                  )
+                 }
+-                label={
+-                  <>
+-                    <T>
+-                      New thread in <Var>{activeProjectName}</Var>
+-                    </T>
+-                  </>
+-                }
++                label={projectAction}
+               >
+                 <ProjectFavicon project={activeProject} className="size-3.5" />
+--- a/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
++++ b/apps/web/src/components/sidebar/SidebarDraftBlock.tsx
+@@ -125,3 +125,3 @@
+-const SidebarDraftRow = memo(function SidebarDraftRow(props: {
++interface SidebarDraftRowProps {
+   draftId: DraftId;
+   composer: ComposerThreadDraftState | null;
+@@ -140,6 +140,7 @@
+     source: ContextMenuSource,
+   ) => void;
+-}) {
+-  const { draftId, onContextMenu, onDiscard, onNavigate } = props;
++}
++
++export function useDraftPreview(props: Pick<SidebarDraftRowProps, "composer" | "terminalLabel">) {
+   const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
+   const gt = useGT();
+@@ -180,4 +181,11 @@
+             },
+           )}`;
++  return preview;
++}
++
++const SidebarDraftRow = memo(function SidebarDraftRow(props: SidebarDraftRowProps) {
++  const { draftId, onContextMenu, onDiscard, onNavigate } = props;
++  const gt = useGT();
++  const preview = useDraftPreview(props);
+   const accessibility = resolveSidebarRowAccessibility({
+     title: preview,
